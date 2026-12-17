@@ -1,11 +1,14 @@
 {
-  "builtAt": "2026-12-17T16:27:37.873187+00:00",
-  "entityCount": 33816,
-  "edgeCount": 1526253,
-  "workCount": 60125,
+  "edition": "India-First History, Portraits & Pop Culture",
+  "builtAt": "2026-12-17T17:04:15.611783+00:00",
+  "entityCount": 12107,
+  "indiaEntityCount": 5396,
+  "portraitCount": 10472,
+  "edgeCount": 258635,
+  "workCount": 25404,
   "shardCount": 256,
   "dailyCount": 365,
   "grandmasterCount": 365,
   "endlessCount": 500,
-  "totalSizeMB": 150.47
+  "totalSizeMB": 27.99
 }
