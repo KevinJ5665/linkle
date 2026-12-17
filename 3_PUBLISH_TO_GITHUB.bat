@@ -13,44 +13,52 @@ if %errorlevel% neq 0 (
   exit /b 1
 )
 
-for /f "delims=" %%i in ('git config --global user.name 2^>nul') do set GIT_NAME=%%i
-if "%GIT_NAME%"=="" (
-  echo First-time Git setup: enter your name and GitHub email.
-  set /p NEW_NAME="Your Name: "
-  set /p NEW_EMAIL="Your GitHub Email: "
-  git config --global user.name "%NEW_NAME%"
-  git config --global user.email "%NEW_EMAIL%"
-)
+set "GIT_NAME="
+set "GIT_EMAIL="
+for /f "delims=" %%i in ('git config --global user.name 2^>nul') do set "GIT_NAME=%%i"
+for /f "delims=" %%i in ('git config --global user.email 2^>nul') do set "GIT_EMAIL=%%i"
+if not "%GIT_NAME%"=="" if not "%GIT_EMAIL%"=="" goto check_repo
 
+echo First-time Git setup: enter your name and GitHub email.
+set /p NEW_NAME="Your Name: "
+set /p NEW_EMAIL="Your GitHub Email: "
+git config --global user.name "%NEW_NAME%"
+git config --global user.email "%NEW_EMAIL%"
+
+:check_repo
 if not exist ".git" (
   echo Initializing Git repository...
   git init -b main
 )
 
 git remote get-url origin >nul 2>nul
-if %errorlevel% neq 0 (
-  echo.
-  echo Create a brand-new EMPTY repository on https://github.com/new
-  echo (Do NOT check README or .gitignore on GitHub.)
-  echo.
-  set /p REPO_URL="Paste your GitHub repository URL (e.g. https://github.com/username/linkle.git): "
-  if "%REPO_URL%"=="" (
-    echo [ERROR] No URL entered. Exiting.
-    pause
-    exit /b 1
-  )
-  git remote add origin "%REPO_URL%"
-)
+if %errorlevel% equ 0 goto do_push
 
 echo.
-echo Saving and uploading your project to GitHub...
+set /p REPO_URL="Paste your GitHub repository URL: "
+if "%REPO_URL%"=="" (
+  echo [ERROR] No URL entered. Exiting.
+  pause
+  exit /b 1
+)
+git remote add origin "%REPO_URL%"
+
+:do_push
+echo.
+echo Saving your local changes...
 git add .
-git commit -m "Linkle production update"
+git commit -m "Upgrade Linkle: India-First History, Meetings & Wikimedia Portraits"
+
+echo.
+echo Syncing with latest cloud build before pushing...
+git pull --rebase origin main
+
+echo.
+echo Uploading to GitHub...
 git push -u origin main
 
 if %errorlevel% neq 0 (
   echo.
-  echo [TIP] If GitHub asked to sign in, complete login in the popup and run this file once more.
   echo [TIP] If nothing changed since your last push, you are already up to date.
   pause
   exit /b 1
@@ -60,8 +68,8 @@ echo.
 echo ========================================================
 echo   UPLOADED TO GITHUB!
 echo   Next Step:
-echo   1. Open your GitHub repo in your browser
-echo   2. Click the "Actions" tab
-echo   3. Click "Build Linkle Knowledge Graph" -^> "Run workflow"
+echo   1. Open https://github.com/KevinJ5665/linkle/actions
+echo   2. Click "Build Linkle Knowledge Graph" -^> "Run workflow"
+echo   3. Wait ~2-3 minutes - Vercel will auto-update your live site!
 echo ========================================================
 pause

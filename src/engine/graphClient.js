@@ -1,11 +1,16 @@
 const SHARD_COUNT = 256;
-const LAUNCH_UTC = Date.UTC(2026, 11, 18); // Dec 18, 2026
+const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026
 
 function normalizeText(str) {
   return str
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+}
+
+export function getPortraitUrl(entity, width = 160) {
+  if (!entity || !entity.img) return null;
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(entity.img)}?width=${width}`;
 }
 
 class LinkleGraphClient {
@@ -52,6 +57,9 @@ class LinkleGraphClient {
       const country = row[3];
       const notability = row[4];
       const desc = row[5] || "";
+      const isIndia = row[6] === 1;
+      const domain = row[7] || "other";
+      const img = row[8] || "";
       this.byId.set(id, {
         id,
         name,
@@ -59,7 +67,11 @@ class LinkleGraphClient {
         country,
         notability,
         desc,
+        isIndia,
+        domain,
+        img,
         normName: normalizeText(name),
+        normCompact: normalizeText(name).replace(/[^a-z0-9]/g, ""),
         normSearch: normalizeText(`${name} ${role} ${country} ${desc}`),
       });
     }
@@ -75,6 +87,7 @@ class LinkleGraphClient {
   search(query, excludeIds = new Set(), limit = 14) {
     const q = normalizeText(query.trim());
     if (q.length < 2) return [];
+    const qCompact = q.replace(/[^a-z0-9]/g, "");
 
     const prefix = [];
     const wordStart = [];
@@ -85,11 +98,11 @@ class LinkleGraphClient {
       if (excludeIds.has(id)) continue;
       const ent = this.byId.get(id);
 
-      if (ent.normName.startsWith(q)) {
+      if (ent.normName.startsWith(q) || (qCompact.length >= 2 && ent.normCompact.startsWith(qCompact))) {
         prefix.push(ent);
       } else if (ent.normName.includes(` ${q}`)) {
         wordStart.push(ent);
-      } else if (ent.normSearch.includes(q)) {
+      } else if (ent.normSearch.includes(q) || (qCompact.length >= 3 && ent.normCompact.includes(qCompact))) {
         contains.push(ent);
       }
 
@@ -142,7 +155,6 @@ class LinkleGraphClient {
   }
 
   async getSmartHint(fromId, oppositeId, tabooNodes, tabooTitles, usedIds, samplePath = []) {
-    // 1. Direct win check (1 hop away)
     const direct = await this.getValidBridge(fromId, oppositeId, tabooTitles);
     if (direct.connected && !direct.blockedByTabooTitle) {
       return {
@@ -156,7 +168,6 @@ class LinkleGraphClient {
     const fromNeighbors = await this.getNeighbors(fromId);
     const oppositeNeighbors = await this.getNeighbors(oppositeId);
 
-    // 2. Check for a 2-hop common bridge right between active frontiers
     let bestTwoHop = null;
     for (const [candStr, linksA] of Object.entries(fromNeighbors)) {
       const candId = Number(candStr);
@@ -173,7 +184,6 @@ class LinkleGraphClient {
     }
     if (bestTwoHop) return bestTwoHop;
 
-    // 3. If current frontier sits on the precomputed samplePath, nudge along it
     const idx = samplePath.indexOf(fromId);
     if (idx !== -1) {
       const dir = samplePath[0] === fromId || idx < samplePath.indexOf(oppositeId) ? 1 : -1;
@@ -191,7 +201,6 @@ class LinkleGraphClient {
       }
     }
 
-    // 4. Fallback: highest-notability valid neighbor of current frontier
     let bestHub = null;
     for (const [candStr, links] of Object.entries(fromNeighbors)) {
       const candId = Number(candStr);
@@ -224,7 +233,7 @@ class LinkleGraphClient {
       return {
         ...list[dayNum % list.length],
         displayNumber: dayNum + 1,
-        cacheKey: `daily_${this.getUtcDateKey()}`,
+        cacheKey: `daily_in_${this.getUtcDateKey()}`,
       };
     }
     if (mode === "grandmaster") {
@@ -233,7 +242,7 @@ class LinkleGraphClient {
       return {
         ...list[dayNum % list.length],
         displayNumber: dayNum + 1,
-        cacheKey: `gm_${this.getUtcDateKey()}`,
+        cacheKey: `gm_in_${this.getUtcDateKey()}`,
       };
     }
     const list = this.puzzles.endless || this.puzzles.daily || [];
@@ -242,7 +251,7 @@ class LinkleGraphClient {
     return {
       ...list[safeIdx],
       displayNumber: safeIdx + 1,
-      cacheKey: `endless_${safeIdx}`,
+      cacheKey: `endless_in_${safeIdx}`,
     };
   }
 

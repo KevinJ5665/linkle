@@ -1,14 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  Award,
   Ban,
   BookOpen,
   Check,
+  Clapperboard,
   Clock,
   Compass,
   Film,
   Flag,
+  GraduationCap,
+  Handshake,
+  Heart,
   HelpCircle,
+  Landmark,
   Lightbulb,
   Lock,
   Music,
@@ -24,6 +30,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import Portrait from "./components/Portrait";
 import { graphClient } from "./engine/graphClient";
 import { sfx } from "./engine/audio";
 import {
@@ -36,11 +43,72 @@ import {
 } from "./engine/storage";
 
 const EDGE_META = {
-  screen: { label: "Cinema / TV", Icon: Film, badge: "bg-[#456880]/12 text-[#335166] border-[#456880]/25" },
-  music: { label: "Music", Icon: Music, badge: "bg-[#3B6B58]/12 text-[#2B5243] border-[#3B6B58]/25" },
-  score: { label: "Score", Icon: Music, badge: "bg-[#B07D2B]/14 text-[#7D5618] border-[#B07D2B]/25" },
-  band: { label: "Band", Icon: Users, badge: "bg-[#3B6B58]/12 text-[#2B5243] border-[#3B6B58]/25" },
-  book: { label: "Literature", Icon: BookOpen, badge: "bg-[#8C5B3E]/12 text-[#6B4229] border-[#8C5B3E]/25" },
+  meeting: {
+    label: "Encounter",
+    emoji: "🤝",
+    Icon: Handshake,
+    badge: "bg-[#B07D2B]/14 text-[#7D5618] border-[#B07D2B]/30",
+  },
+  history: {
+    label: "History",
+    emoji: "🏛️",
+    Icon: Landmark,
+    badge: "bg-[#9E5A3C]/12 text-[#763E25] border-[#9E5A3C]/28",
+  },
+  biopic: {
+    label: "Biopic",
+    emoji: "🎭",
+    Icon: Clapperboard,
+    badge: "bg-[#6A5480]/12 text-[#4E3A63] border-[#6A5480]/28",
+  },
+  family: {
+    label: "Family",
+    emoji: "💍",
+    Icon: Heart,
+    badge: "bg-[#B85840]/12 text-[#8F3E2A] border-[#B85840]/28",
+  },
+  mentor: {
+    label: "Mentor",
+    emoji: "🎓",
+    Icon: GraduationCap,
+    badge: "bg-[#3B6B58]/14 text-[#264D3E] border-[#3B6B58]/30",
+  },
+  sports: {
+    label: "Sports",
+    emoji: "🏏",
+    Icon: Award,
+    badge: "bg-[#2C6E73]/12 text-[#1E5054] border-[#2C6E73]/28",
+  },
+  screen: {
+    label: "Cinema / TV",
+    emoji: "🎬",
+    Icon: Film,
+    badge: "bg-[#456880]/12 text-[#335166] border-[#456880]/25",
+  },
+  music: {
+    label: "Music",
+    emoji: "🎵",
+    Icon: Music,
+    badge: "bg-[#3B6B58]/12 text-[#2B5243] border-[#3B6B58]/25",
+  },
+  score: {
+    label: "Score",
+    emoji: "🎼",
+    Icon: Music,
+    badge: "bg-[#B07D2B]/14 text-[#7D5618] border-[#B07D2B]/25",
+  },
+  band: {
+    label: "Band",
+    emoji: "🎸",
+    Icon: Users,
+    badge: "bg-[#3B6B58]/12 text-[#2B5243] border-[#3B6B58]/25",
+  },
+  book: {
+    label: "Literature",
+    emoji: "📚",
+    Icon: BookOpen,
+    badge: "bg-[#8C5B3E]/12 text-[#6B4229] border-[#8C5B3E]/25",
+  },
 };
 
 function formatTime(ms) {
@@ -63,7 +131,7 @@ function getMidnightCountdown() {
 }
 
 export default function App() {
-  const [bootState, setBootState] = useState("loading"); // loading | ready | missing_data | error
+  const [bootState, setBootState] = useState("loading");
   const [meta, setMeta] = useState(null);
   const [mode, setMode] = useState("daily"); // daily | grandmaster | endless
   const [endlessIdx, setEndlessIdx] = useState(() => Math.floor(Math.random() * 450));
@@ -73,18 +141,15 @@ export default function App() {
   const [startedAt, setStartedAt] = useState(null);
   const [elapsedMs, setElapsedMs] = useState(0);
 
-  // Bidirectional chains:
-  // leftChain: [{ id, edgeFromPrev }] starting at puzzle.start
-  // rightChain: [{ id, edgeToNext }] starting at puzzle.target (stored from target inward)
   const [leftChain, setLeftChain] = useState([]);
   const [rightChain, setRightChain] = useState([]);
   const [closingEdge, setClosingEdge] = useState(null);
-  const [activeSide, setActiveSide] = useState("left"); // left | right
+  const [activeSide, setActiveSide] = useState("left");
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const [feedback, setFeedback] = useState(null); // { type: 'error'|'info'|'hint', text }
+  const [feedback, setFeedback] = useState(null);
   const [shake, setShake] = useState(false);
 
   const [hintsUsed, setHintsUsed] = useState(0);
@@ -102,7 +167,6 @@ export default function App() {
   const inputRef = useRef(null);
   const canvasEndRef = useRef(null);
 
-  // 1. Initialize global sharded graph engine
   useEffect(() => {
     let active = true;
     graphClient
@@ -121,7 +185,6 @@ export default function App() {
     };
   }, []);
 
-  // 2. Load puzzle when mode or endlessIdx changes
   useEffect(() => {
     if (bootState !== "ready") return;
     const nextPuzzle = graphClient.getPuzzleForMode(mode, endlessIdx);
@@ -155,7 +218,6 @@ export default function App() {
         graphClient.resolveSamplePathWithEdges(nextPuzzle.samplePath).then(setOptimalPath);
       } else {
         setShowResultModal(false);
-        // Pre-warm start & target shards in background
         graphClient.getNeighbors(nextPuzzle.start).catch(() => {});
         graphClient.getNeighbors(nextPuzzle.target).catch(() => {});
       }
@@ -173,7 +235,6 @@ export default function App() {
     }
   }, [bootState, mode, endlessIdx]);
 
-  // 3. Wall-clock precision timer (anti-cheat: always derived from startedAt)
   useEffect(() => {
     if (status !== "playing" || !startedAt) return;
     const id = setInterval(() => {
@@ -182,7 +243,6 @@ export default function App() {
     return () => clearInterval(id);
   }, [status, startedAt]);
 
-  // 4. Midnight UTC countdown & Enter-to-start shortcut
   useEffect(() => {
     const id = setInterval(() => setCountdown(getMidnightCountdown()), 1000);
     return () => clearInterval(id);
@@ -213,13 +273,11 @@ export default function App() {
   const leftFrontierId = leftChain.length ? leftChain[leftChain.length - 1].id : null;
   const rightFrontierId = rightChain.length ? rightChain[rightChain.length - 1].id : null;
 
-  // Steps taken = edges placed so far
   const totalSteps = useMemo(() => {
     const placed = Math.max(0, leftChain.length - 1) + Math.max(0, rightChain.length - 1);
     return closingEdge ? placed + 1 : placed;
   }, [leftChain, rightChain, closingEdge]);
 
-  // 5. Instant offline client search across 35k-50k+ global entities
   useEffect(() => {
     if (status !== "playing" || query.trim().length < 2) {
       setResults([]);
@@ -264,7 +322,6 @@ export default function App() {
       });
     }
 
-    // Pre-fetch boundary shards for instant first link
     graphClient.getNeighbors(puzzle.start).catch(() => {});
     graphClient.getNeighbors(puzzle.target).catch(() => {});
     setTimeout(() => inputRef.current?.focus(), 60);
@@ -280,7 +337,6 @@ export default function App() {
     setFeedback(null);
     sfx.win(soundOn);
 
-    // Intermediate bridge nodes (excluding Start and Target)
     const middleNodes = [
       ...nextLeft.slice(1).map((n) => n.id),
       ...[...nextRight].reverse().slice(0, -1).map((n) => n.id),
@@ -302,7 +358,7 @@ export default function App() {
       });
       if (resp.ok) apiStats = await resp.json();
     } catch {
-      // Offline / local dev fallback
+      // Local fallback
     }
 
     setLiveStats(apiStats);
@@ -327,7 +383,6 @@ export default function App() {
   async function handleSelectCandidate(entity) {
     if (!puzzle || status !== "playing") return;
 
-    // 1. Taboo Person check
     if (tabooNodeSet.has(entity.id)) {
       flashError(`${entity.name} is Taboo for this puzzle. Route around them!`);
       return;
@@ -336,15 +391,14 @@ export default function App() {
     const frontierId = activeSide === "left" ? leftFrontierId : rightFrontierId;
     const oppositeId = activeSide === "left" ? rightFrontierId : leftFrontierId;
 
-    // 2. Validate edge from active frontier -> candidate
     const link = await graphClient.getValidBridge(frontierId, entity.id, tabooTitleSet);
     if (!link.connected) {
       const fEnt = graphClient.getEntity(frontierId);
-      flashError(`No verified credit connects ${fEnt?.name} and ${entity.name}.`);
+      flashError(`No verified meeting, film, movement, or link connects ${fEnt?.name} and ${entity.name}.`);
       return;
     }
     if (link.blockedByTabooTitle) {
-      flashError(`Their link "${link.blockedByTabooTitle}" is Taboo today!`);
+      flashError(`Their connection "${link.blockedByTabooTitle}" is Taboo today!`);
       return;
     }
 
@@ -356,7 +410,6 @@ export default function App() {
       nextRight = [...rightChain, { id: entity.id, edgeToNext: { title: link.title, type: link.type } }];
     }
 
-    // 3. Check if the new node touches the opposite frontier (AUTO-SNAP VICTORY!)
     const snap = await graphClient.getValidBridge(entity.id, oppositeId, tabooTitleSet);
     if (snap.connected && !snap.blockedByTabooTitle) {
       setLeftChain(nextLeft);
@@ -366,14 +419,13 @@ export default function App() {
       return;
     }
 
-    // 4. Commit intermediate step
     setLeftChain(nextLeft);
     setRightChain(nextRight);
     setQuery("");
     setResults([]);
     setFeedback({
       type: "info",
-      text: `Linked via ${link.title}`,
+      text: `Connected via ${link.title}`,
     });
     sfx.link(soundOn);
 
@@ -389,7 +441,6 @@ export default function App() {
       });
     }
 
-    // Pre-fetch candidate's shard for snappy next hop
     graphClient.getNeighbors(entity.id).catch(() => {});
     setTimeout(() => {
       canvasEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -453,8 +504,8 @@ export default function App() {
         setFeedback({
           type: "hint",
           text: hint.directWin
-            ? `Direct bridge open! Connect straight to ${hint.node.name} via "${hint.bridgeTitle}".`
-            : `Try ${hint.node.name} (${hint.node.role}, ${hint.node.country}) via "${hint.bridgeTitle}".`,
+            ? `Direct bridge open! Connect straight to ${hint.node.name} (${hint.bridgeTitle}).`
+            : `Try ${hint.node.name} (${hint.node.role}) — ${hint.bridgeTitle}.`,
         });
         if (mode !== "endless") {
           savePuzzleProgress(puzzle.cacheKey, {
@@ -499,28 +550,29 @@ export default function App() {
     setShowResultModal(true);
   }
 
+  function edgeEmoji(type) {
+    return (EDGE_META[type] || EDGE_META.screen).emoji;
+  }
+
   function buildShareText() {
     if (!puzzle) return "";
     const startEnt = graphClient.getEntity(puzzle.start);
     const targetEnt = graphClient.getEntity(puzzle.target);
     const modeLabel =
       mode === "daily"
-        ? `LINKLE #${puzzle.displayNumber} 🌍`
+        ? `LINKLE INDIA #${puzzle.displayNumber} 🇮🇳`
         : mode === "grandmaster"
         ? `LINKLE GRANDMASTER #${puzzle.displayNumber} 🏛️`
         : `LINKLE ENDLESS #${puzzle.displayNumber} ∞`;
 
     if (status === "gaveup") {
-      return `${modeLabel}
-${startEnt?.name} ➔ ${targetEnt?.name}
-🏳️ Revealed (Par ${puzzle.par})
-Play at ${window.location.origin}`;
+      return `${modeLabel}\n${startEnt?.name} ➔ ${targetEnt?.name}\n🏳️ Revealed (Par ${puzzle.par})\nPlay at ${window.location.origin}`;
     }
 
     const icons = [];
-    leftChain.slice(1).forEach((n) => icons.push(n.edgeFromPrev?.type === "music" || n.edgeFromPrev?.type === "band" ? "🎵" : n.edgeFromPrev?.type === "book" ? "📚" : "🎬"));
-    if (closingEdge) icons.push(closingEdge.type === "music" || closingEdge.type === "band" ? "🎵" : closingEdge.type === "book" ? "📚" : "🎬");
-    [...rightChain].reverse().slice(0, -1).forEach((n) => icons.push(n.edgeToNext?.type === "music" || n.edgeToNext?.type === "band" ? "🎵" : n.edgeToNext?.type === "book" ? "📚" : "🎬"));
+    leftChain.slice(1).forEach((n) => icons.push(edgeEmoji(n.edgeFromPrev?.type)));
+    if (closingEdge) icons.push(edgeEmoji(closingEdge.type));
+    [...rightChain].reverse().slice(0, -1).forEach((n) => icons.push(edgeEmoji(n.edgeToNext?.type)));
 
     const parTag = totalSteps <= puzzle.par ? "PAR!" : `+${totalSteps - puzzle.par}`;
     const rarityLine =
@@ -528,11 +580,7 @@ Play at ${window.location.origin}`;
         ? ` | 💎 Rarest Link: ${liveStats.rarestPct}% | ⚡ Faster than ${liveStats.fasterThanPct}%`
         : "";
 
-    return `${modeLabel}
-${startEnt?.name} ➔ ${targetEnt?.name}
-${totalSteps} Steps (${parTag}) • ⏱️ ${formatTime(elapsedMs)}${rarityLine}
-${icons.join(" ➔ ")}
-Can you beat my bridge? ${window.location.origin}`;
+    return `${modeLabel}\n${startEnt?.name} ➔ ${targetEnt?.name}\n${totalSteps} Steps (${parTag}) • ⏱️ ${formatTime(elapsedMs)}${rarityLine}\n${icons.join(" ➔ ")}\nCan you beat my bridge? ${window.location.origin}`;
   }
 
   function handleCopyShare() {
@@ -548,15 +596,14 @@ Can you beat my bridge? ${window.location.origin}`;
     setSoundPref(next);
   }
 
-  // --- BOOT / DIAGNOSTIC SCREENS ---
   if (bootState === "loading") {
     return (
       <div className="h-[100dvh] w-full flex flex-col items-center justify-center bg-[#F6F3EC] px-6 text-center">
         <div className="w-11 h-11 rounded-2xl bg-[#3B6B58] flex items-center justify-center mb-4 shadow-sm animate-pulse">
           <Compass className="w-6 h-6 text-[#FFFDF9]" />
         </div>
-        <h1 className="font-serif-display text-2xl font-semibold text-[#26231F]">Loading Global Archive…</h1>
-        <p className="text-sm text-[#6C655B] mt-1.5">Indexing cinema, music, bands & literature</p>
+        <h1 className="font-serif-display text-2xl font-semibold text-[#26231F]">Loading Archive…</h1>
+        <p className="text-sm text-[#6C655B] mt-1.5">Indexing history, meetings, portraits, cinema, cricket & science</p>
       </div>
     );
   }
@@ -566,20 +613,14 @@ Can you beat my bridge? ${window.location.origin}`;
       <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#F6F3EC] p-6">
         <div className="max-w-lg w-full bg-[#FFFDF9] border border-[#E3DDD1] rounded-3xl p-7 shadow-sm">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#B07D2B]/15 text-[#7D5618] text-xs font-semibold mb-4">
-            <Sparkles className="w-3.5 h-3.5" /> First-Time Setup Required
+            <Sparkles className="w-3.5 h-3.5" /> Rebuild Required
           </div>
           <h1 className="font-serif-display text-2xl font-semibold text-[#26231F]">
-            Knowledge Graph Shards Not Found Yet
+            Knowledge Graph Shards Not Found
           </h1>
           <p className="text-sm text-[#6C655B] mt-2 leading-relaxed">
-            Linkle uses zero hardcoded data. Run the free cloud builder once on GitHub Actions to generate all 35,000+ global artists and 256 CDN shards:
+            Run <strong>Actions → Build Linkle Knowledge Graph → Run workflow</strong> on GitHub to compile the India-first historical & portrait database.
           </p>
-          <ol className="mt-4 space-y-2.5 text-sm text-[#26231F] list-decimal list-inside bg-[#F6F3EC] rounded-2xl p-4 border border-[#E3DDD1]">
-            <li>Double-click <code className="font-mono-tech font-semibold">3_PUBLISH_TO_GITHUB.bat</code> to push this repo to GitHub.</li>
-            <li>Open your GitHub repo → <strong>Actions</strong> tab → <strong>Build Linkle Knowledge Graph</strong> → click <strong>Run workflow</strong>.</li>
-            <li>Wait ~2 minutes for the green checkmark. Vercel deploys automatically!</li>
-            <li>To play locally on your PC, double-click <code className="font-mono-tech font-semibold">4_SYNC_CLOUD_DATA.bat</code> and refresh this page.</li>
-          </ol>
           <button
             onClick={() => window.location.reload()}
             className="mt-5 w-full py-2.5 rounded-xl bg-[#3B6B58] text-[#FFFDF9] font-semibold text-sm hover:bg-[#315B4A] transition cursor-pointer"
@@ -598,8 +639,6 @@ Can you beat my bridge? ${window.location.origin}`;
   const tabooEntities = (puzzle.tabooNodes || []).map((id) => graphClient.getEntity(id)).filter(Boolean);
   const activeFrontierEnt = graphClient.getEntity(activeSide === "left" ? leftFrontierId : rightFrontierId);
   const isFinished = status === "won" || status === "gaveup";
-
-  // Build visual ordered bridge list: Left chain -> [Gap or Closing Edge] -> Reversed Right chain
   const reversedRight = [...rightChain].reverse();
 
   return (
@@ -614,7 +653,7 @@ Can you beat my bridge? ${window.location.origin}`;
             <div className="flex items-center gap-2">
               <span className="font-serif-display font-bold text-lg tracking-tight">Linkle</span>
               <span className="hidden sm:inline-block text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-[#EFEAE0] text-[#6C655B]">
-                {meta?.entityCount ? `${meta.entityCount.toLocaleString()} Icons` : "Global"}
+                {meta?.entityCount ? `${meta.entityCount.toLocaleString()} Icons` : "India & World"}
               </span>
             </div>
           </div>
@@ -674,13 +713,13 @@ Can you beat my bridge? ${window.location.origin}`;
 
       {/* MAIN STUDIO WORKSPACE */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-        {/* LEFT SIDEBAR: MISSION BRIEFING, TABOOS, LIFELINES */}
-        <aside className="shrink-0 lg:w-80 xl:w-88 border-b lg:border-b-0 lg:border-r border-[#E3DDD1] bg-[#FFFDF9]/75 p-4 lg:p-5 flex flex-col gap-3.5 overflow-y-auto">
+        {/* LEFT SIDEBAR */}
+        <aside className="shrink-0 lg:w-84 xl:w-92 border-b lg:border-b-0 lg:border-r border-[#E3DDD1] bg-[#FFFDF9]/75 p-4 lg:p-5 flex flex-col gap-3.5 overflow-y-auto">
           <div className="flex items-center justify-between">
             <div>
               <span className="text-[11px] uppercase tracking-wider font-semibold text-[#6C655B]">
                 {mode === "daily"
-                  ? `Daily Global #${puzzle.displayNumber}`
+                  ? `Daily India #${puzzle.displayNumber}`
                   : mode === "grandmaster"
                   ? `Grandmaster #${puzzle.displayNumber}`
                   : `Endless Roll #${puzzle.displayNumber}`}
@@ -707,46 +746,64 @@ Can you beat my bridge? ${window.location.origin}`;
             )}
           </div>
 
-          {/* MISSION PAIR */}
+          {/* MISSION PAIR WITH PORTRAITS */}
           <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
-            <div className="p-3 rounded-2xl bg-[#F6F3EC] border border-[#E3DDD1]">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#3B6B58]">Start From</div>
+            <div className="p-3 rounded-2xl bg-[#F6F3EC] border border-[#E3DDD1] flex items-center gap-3">
               {status === "briefing" ? (
-                <div className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#6C655B] blur-[3px] select-none">
-                  Hidden Global Icon
+                <div className="w-11 h-11 rounded-xl bg-[#E5DFD3] border border-[#D8D0C1] shrink-0 flex items-center justify-center text-[#8E867A] font-serif-display font-bold">
+                  ?
                 </div>
               ) : (
-                <>
-                  <div className="font-serif-display font-semibold text-base text-[#26231F] mt-0.5 truncate">
-                    {startEnt?.name}
-                  </div>
-                  <div className="text-[11px] text-[#6C655B] truncate">
-                    {startEnt?.role} • {startEnt?.country}
-                  </div>
-                </>
+                <Portrait entity={startEnt} size="lg" className="ring-2 ring-[#3B6B58]/20" />
               )}
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#3B6B58]">Start From</div>
+                {status === "briefing" ? (
+                  <div className="mt-0.5 text-sm font-medium text-[#6C655B] blur-[3px] select-none">
+                    Hidden Icon
+                  </div>
+                ) : (
+                  <>
+                    <div className="font-serif-display font-semibold text-sm sm:text-base text-[#26231F] truncate">
+                      {startEnt?.name}
+                    </div>
+                    <div className="text-[11px] text-[#6C655B] truncate">
+                      {startEnt?.role} • {startEnt?.country}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#F6F3EC] border border-[#E3DDD1]">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#456880]">Bridge To</div>
+            <div className="p-3 rounded-2xl bg-[#F6F3EC] border border-[#E3DDD1] flex items-center gap-3">
               {status === "briefing" ? (
-                <div className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#6C655B] blur-[3px] select-none">
-                  Hidden Target Icon
+                <div className="w-11 h-11 rounded-xl bg-[#E5DFD3] border border-[#D8D0C1] shrink-0 flex items-center justify-center text-[#8E867A] font-serif-display font-bold">
+                  ?
                 </div>
               ) : (
-                <>
-                  <div className="font-serif-display font-semibold text-base text-[#26231F] mt-0.5 truncate">
-                    {targetEnt?.name}
-                  </div>
-                  <div className="text-[11px] text-[#6C655B] truncate">
-                    {targetEnt?.role} • {targetEnt?.country}
-                  </div>
-                </>
+                <Portrait entity={targetEnt} size="lg" className="ring-2 ring-[#456880]/20" />
               )}
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#456880]">Bridge To</div>
+                {status === "briefing" ? (
+                  <div className="mt-0.5 text-sm font-medium text-[#6C655B] blur-[3px] select-none">
+                    Hidden Target
+                  </div>
+                ) : (
+                  <>
+                    <div className="font-serif-display font-semibold text-sm sm:text-base text-[#26231F] truncate">
+                      {targetEnt?.name}
+                    </div>
+                    <div className="text-[11px] text-[#6C655B] truncate">
+                      {targetEnt?.role} • {targetEnt?.country}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* TABOO SHIELD */}
+          {/* TABOO SHIELD WITH MINI PORTRAITS */}
           <div className="p-3.5 rounded-2xl bg-[#B85840]/8 border border-[#B85840]/20">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9A422D]">
               <Ban className="w-3.5 h-3.5" /> Taboo Restrictions
@@ -758,15 +815,17 @@ Can you beat my bridge? ${window.location.origin}`;
                 {tabooEntities.map((ent) => (
                   <span
                     key={ent.id}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF9] border border-[#B85840]/30 text-xs font-semibold text-[#9A422D]"
+                    className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#FFFDF9] border border-[#B85840]/30 text-xs font-semibold text-[#9A422D]"
                   >
-                    ✕ {ent.name}
+                    <Portrait entity={ent} size="xs" muted />
+                    <span>{ent.name}</span>
+                    <span className="opacity-70 text-[10px]">✕</span>
                   </span>
                 ))}
                 {(puzzle.tabooTitles || []).map((title) => (
                   <span
                     key={title}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF9] border border-[#B85840]/30 text-xs font-medium text-[#9A422D]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFDF9] border border-[#B85840]/30 text-xs font-medium text-[#9A422D]"
                   >
                     ✕ {title}
                   </span>
@@ -814,7 +873,6 @@ Can you beat my bridge? ${window.location.origin}`;
             </div>
           )}
 
-          {/* LOCKED NOTICE FOR DAILY/GM */}
           {isFinished && mode !== "endless" && (
             <div className="mt-auto p-3 rounded-2xl bg-[#EFEAE0] border border-[#E3DDD1] text-xs text-[#6C655B] flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-medium text-[#26231F]">
@@ -825,10 +883,9 @@ Can you beat my bridge? ${window.location.origin}`;
           )}
         </aside>
 
-        {/* RIGHT MAIN AREA: INTERACTIVE BRIDGE CANVAS + COMMAND SEARCH */}
+        {/* RIGHT MAIN AREA */}
         <main className="flex-1 min-h-0 flex flex-col relative overflow-hidden">
           {status === "briefing" ? (
-            /* START BRIEFING OVERLAY */
             <div className="flex-1 flex items-center justify-center p-6">
               <div className="max-w-md w-full bg-[#FFFDF9] border border-[#E3DDD1] rounded-3xl p-7 text-center shadow-xs animate-pop">
                 <div className="w-12 h-12 mx-auto rounded-2xl bg-[#3B6B58]/12 text-[#3B6B58] flex items-center justify-center mb-4">
@@ -836,15 +893,23 @@ Can you beat my bridge? ${window.location.origin}`;
                 </div>
                 <h2 className="font-serif-display text-2xl font-semibold text-[#26231F]">
                   {mode === "daily"
-                    ? `Daily Global #${puzzle.displayNumber}`
+                    ? `Daily India #${puzzle.displayNumber}`
                     : mode === "grandmaster"
                     ? `Grandmaster #${puzzle.displayNumber}`
-                    : `Endless Global #${puzzle.displayNumber}`}
+                    : `Endless Bridge #${puzzle.displayNumber}`}
                 </h2>
                 <p className="text-sm text-[#6C655B] mt-2 leading-relaxed">
-                  Connect two global icons through shared films, music, scores, bands, or books in{" "}
-                  <strong className="text-[#26231F]">Par {puzzle.par} steps</strong> — while steering clear of the Taboo hubs.
+                  Bridge two icons in <strong className="text-[#26231F]">Par {puzzle.par} steps</strong> — from freedom fighters and scientists to cricketers, filmmakers, and global legends.
                 </p>
+
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-[#524B42]">
+                  {["🤝 Meetings", "🏛️ History", "🎭 Biopics", "🏏 Sports", "🎬 Cinema", "🎵 Music", "💍 Family"].map((tag) => (
+                    <span key={tag} className="px-2.5 py-1 rounded-full bg-[#F6F3EC] border border-[#E3DDD1]">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
                 <div className="mt-4 flex items-center justify-center gap-4 text-xs text-[#6C655B]">
                   <span className="flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5 text-[#3B6B58]" /> Speed tie-breaker
@@ -855,6 +920,7 @@ Can you beat my bridge? ${window.location.origin}`;
                     </span>
                   )}
                 </div>
+
                 <button
                   onClick={handleStartPuzzle}
                   className="mt-6 w-full py-3 rounded-2xl bg-[#3B6B58] text-[#FFFDF9] font-semibold text-sm hover:bg-[#315B4A] active:scale-[0.99] transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
@@ -865,10 +931,10 @@ Can you beat my bridge? ${window.location.origin}`;
             </div>
           ) : (
             <>
-              {/* VISUAL BRIDGE CANVAS */}
+              {/* VISUAL BRIDGE CANVAS WITH PORTRAITS */}
               <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
                 <div className="max-w-2xl mx-auto flex flex-col items-center">
-                  {/* LEFT CHAIN (Start -> Forward) */}
+                  {/* LEFT CHAIN */}
                   {leftChain.map((item, i) => {
                     const ent = graphClient.getEntity(item.id);
                     const isFrontier = i === leftChain.length - 1 && !isFinished;
@@ -882,9 +948,9 @@ Can you beat my bridge? ${window.location.origin}`;
                           <div className="flex flex-col items-center my-1">
                             <div className="w-px h-4 bg-[#CFC7B8]" />
                             <div
-                              className={`px-3 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 ${edgeMeta.badge}`}
+                              className={`px-3 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 text-center max-w-md ${edgeMeta.badge}`}
                             >
-                              <edgeMeta.Icon className="w-3.5 h-3.5" />
+                              <edgeMeta.Icon className="w-3.5 h-3.5 shrink-0" />
                               <span>{item.edgeFromPrev.title}</span>
                             </div>
                             <div className="w-px h-4 bg-[#CFC7B8]" />
@@ -894,26 +960,29 @@ Can you beat my bridge? ${window.location.origin}`;
                           type="button"
                           disabled={isFinished || !isFrontier}
                           onClick={() => isFrontier && setActiveSide("left")}
-                          className={`w-full max-w-md p-3.5 rounded-2xl border text-left transition animate-pop ${
+                          className={`w-full max-w-md p-3 rounded-2xl border text-left transition animate-pop ${
                             isFrontier && activeSide === "left"
                               ? "bg-[#FFFDF9] border-[#3B6B58] ring-2 ring-[#3B6B58]/20 shadow-xs"
                               : "bg-[#FFFDF9] border-[#E3DDD1]"
                           } ${isFrontier ? "cursor-pointer" : "cursor-default"}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                {i === 0 && (
-                                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#3B6B58]/15 text-[#2B5243]">
-                                    Start
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Portrait entity={ent} size="xl" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  {i === 0 && (
+                                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#3B6B58]/15 text-[#2B5243] shrink-0">
+                                      Start
+                                    </span>
+                                  )}
+                                  <span className="font-serif-display font-semibold text-base text-[#26231F] truncate">
+                                    {ent?.name}
                                   </span>
-                                )}
-                                <span className="font-serif-display font-semibold text-base text-[#26231F] truncate">
-                                  {ent?.name}
-                                </span>
-                              </div>
-                              <div className="text-xs text-[#6C655B] truncate mt-0.5">
-                                {ent?.role} • {ent?.country}
+                                </div>
+                                <div className="text-xs text-[#6C655B] truncate mt-0.5">
+                                  {ent?.role} • {ent?.country}
+                                </div>
                               </div>
                             </div>
                             {isFrontier && (
@@ -937,8 +1006,8 @@ Can you beat my bridge? ${window.location.origin}`;
                   {closingEdge ? (
                     <div className="flex flex-col items-center my-1 animate-pop">
                       <div className="w-px h-5 bg-[#3B6B58]" />
-                      <div className="px-3.5 py-1.5 rounded-full bg-[#3B6B58] text-[#FFFDF9] text-xs font-semibold flex items-center gap-1.5 shadow-xs">
-                        <Check className="w-3.5 h-3.5" />
+                      <div className="px-3.5 py-1.5 rounded-full bg-[#3B6B58] text-[#FFFDF9] text-xs font-semibold flex items-center gap-1.5 shadow-xs text-center max-w-md">
+                        <Check className="w-3.5 h-3.5 shrink-0" />
                         <span>{closingEdge.title}</span>
                       </div>
                       <div className="w-px h-5 bg-[#3B6B58]" />
@@ -953,7 +1022,7 @@ Can you beat my bridge? ${window.location.origin}`;
                     </div>
                   )}
 
-                  {/* RIGHT CHAIN (Reversed: Frontier -> Target) */}
+                  {/* RIGHT CHAIN */}
                   {reversedRight.map((item, i) => {
                     const ent = graphClient.getEntity(item.id);
                     const isFrontier = i === 0 && !isFinished;
@@ -968,26 +1037,29 @@ Can you beat my bridge? ${window.location.origin}`;
                           type="button"
                           disabled={isFinished || !isFrontier}
                           onClick={() => isFrontier && setActiveSide("right")}
-                          className={`w-full max-w-md p-3.5 rounded-2xl border text-left transition animate-pop ${
+                          className={`w-full max-w-md p-3 rounded-2xl border text-left transition animate-pop ${
                             isFrontier && activeSide === "right"
                               ? "bg-[#FFFDF9] border-[#456880] ring-2 ring-[#456880]/20 shadow-xs"
                               : "bg-[#FFFDF9] border-[#E3DDD1]"
                           } ${isFrontier ? "cursor-pointer" : "cursor-default"}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                {isTarget && (
-                                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#456880]/15 text-[#335166]">
-                                    Target
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Portrait entity={ent} size="xl" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  {isTarget && (
+                                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#456880]/15 text-[#335166] shrink-0">
+                                      Target
+                                    </span>
+                                  )}
+                                  <span className="font-serif-display font-semibold text-base text-[#26231F] truncate">
+                                    {ent?.name}
                                   </span>
-                                )}
-                                <span className="font-serif-display font-semibold text-base text-[#26231F] truncate">
-                                  {ent?.name}
-                                </span>
-                              </div>
-                              <div className="text-xs text-[#6C655B] truncate mt-0.5">
-                                {ent?.role} • {ent?.country}
+                                </div>
+                                <div className="text-xs text-[#6C655B] truncate mt-0.5">
+                                  {ent?.role} • {ent?.country}
+                                </div>
                               </div>
                             </div>
                             {isFrontier && (
@@ -1007,9 +1079,9 @@ Can you beat my bridge? ${window.location.origin}`;
                           <div className="flex flex-col items-center my-1">
                             <div className="w-px h-4 bg-[#CFC7B8]" />
                             <div
-                              className={`px-3 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 ${edgeMeta.badge}`}
+                              className={`px-3 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 text-center max-w-md ${edgeMeta.badge}`}
                             >
-                              <edgeMeta.Icon className="w-3.5 h-3.5" />
+                              <edgeMeta.Icon className="w-3.5 h-3.5 shrink-0" />
                               <span>{item.edgeToNext.title}</span>
                             </div>
                             <div className="w-px h-4 bg-[#CFC7B8]" />
@@ -1022,13 +1094,12 @@ Can you beat my bridge? ${window.location.origin}`;
                 </div>
               </div>
 
-              {/* BOTTOM COMMAND SEARCH DOCK */}
+              {/* BOTTOM COMMAND SEARCH DOCK WITH PORTRAIT THUMBNAILS */}
               {status === "playing" && (
                 <div className="shrink-0 border-t border-[#E3DDD1] bg-[#FFFDF9] px-4 sm:px-6 py-3.5 relative">
                   <div className="max-w-2xl mx-auto relative">
-                    {/* UPWARD AUTOCOMPLETE POPOVER */}
                     {results.length > 0 && (
-                      <div className="absolute bottom-full left-0 right-0 mb-2 bg-[#FFFDF9] border border-[#D8D0C1] rounded-2xl shadow-lg max-h-64 overflow-y-auto z-30 divide-y divide-[#EFEAE0]">
+                      <div className="absolute bottom-full left-0 right-0 mb-2 bg-[#FFFDF9] border border-[#D8D0C1] rounded-2xl shadow-lg max-h-72 overflow-y-auto z-30 divide-y divide-[#EFEAE0]">
                         {results.map((ent, idx) => {
                           const isTaboo = tabooNodeSet.has(ent.id);
                           return (
@@ -1037,22 +1108,25 @@ Can you beat my bridge? ${window.location.origin}`;
                               type="button"
                               onClick={() => handleSelectCandidate(ent)}
                               onMouseEnter={() => setSelectedIdx(idx)}
-                              className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                              className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
                                 idx === selectedIdx ? "bg-[#F6F3EC]" : "bg-[#FFFDF9]"
                               }`}
                             >
-                              <div className="min-w-0">
-                                <div className="font-semibold text-sm text-[#26231F] flex items-center gap-2">
-                                  <span className="truncate">{ent.name}</span>
-                                  {isTaboo && (
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#B85840]/15 text-[#9A422D]">
-                                      TABOO
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-xs text-[#6C655B] truncate">
-                                  {ent.role} • {ent.country}
-                                  {ent.desc ? ` — ${ent.desc}` : ""}
+                              <div className="flex items-center gap-3 min-w-0">
+                                <Portrait entity={ent} size="md" muted={isTaboo} />
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-sm text-[#26231F] flex items-center gap-2">
+                                    <span className="truncate">{ent.name}</span>
+                                    {isTaboo && (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#B85840]/15 text-[#9A422D] shrink-0">
+                                        TABOO
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-[#6C655B] truncate">
+                                    {ent.role} • {ent.country}
+                                    {ent.desc ? ` — ${ent.desc}` : ""}
+                                  </div>
                                 </div>
                               </div>
                               <ArrowRight className="w-4 h-4 text-[#A39A8E] shrink-0" />
@@ -1062,7 +1136,6 @@ Can you beat my bridge? ${window.location.origin}`;
                       </div>
                     )}
 
-                    {/* FEEDBACK BANNER */}
                     {feedback && (
                       <div
                         className={`mb-2 px-3 py-1.5 rounded-xl text-xs font-medium flex items-center justify-between ${
@@ -1083,7 +1156,6 @@ Can you beat my bridge? ${window.location.origin}`;
                       </div>
                     )}
 
-                    {/* SEARCH INPUT BAR */}
                     <div
                       className={`flex items-center gap-2.5 bg-[#F6F3EC] border rounded-2xl px-3.5 py-2.5 transition ${
                         activeSide === "left"
@@ -1109,7 +1181,7 @@ Can you beat my bridge? ${window.location.origin}`;
                             handleSelectCandidate(results[selectedIdx]);
                           }
                         }}
-                        placeholder={`Link from ${activeFrontierEnt?.name || ""} (actor, musician, director, band, author)…`}
+                        placeholder={`Link from ${activeFrontierEnt?.name || ""} (freedom fighter, cricketer, actor, scientist, leader)…`}
                         className="flex-1 bg-transparent text-sm text-[#26231F] placeholder:text-[#8E867A] focus:outline-none"
                       />
                       <button
@@ -1128,28 +1200,33 @@ Can you beat my bridge? ${window.location.origin}`;
         </main>
       </div>
 
-      {/* VICTORY / RESULTS MODAL */}
+      {/* VICTORY / RESULTS MODAL WITH PORTRAITS */}
       {showResultModal && isFinished && (
         <div className="fixed inset-0 z-50 bg-[#26231F]/45 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#FFFDF9] border border-[#E3DDD1] rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 shadow-xl animate-pop">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#3B6B58]">
-                  {status === "won" ? "Bridge Complete" : "Solution Revealed"}
-                </span>
-                <h3 className="font-serif-display text-2xl font-bold text-[#26231F] mt-0.5">
-                  {startEnt?.name} ➔ {targetEnt?.name}
-                </h3>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center -space-x-2 shrink-0">
+                  <Portrait entity={startEnt} size="lg" className="ring-2 ring-[#FFFDF9]" />
+                  <Portrait entity={targetEnt} size="lg" className="ring-2 ring-[#FFFDF9]" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#3B6B58]">
+                    {status === "won" ? "Bridge Complete" : "Solution Revealed"}
+                  </span>
+                  <h3 className="font-serif-display text-xl font-bold text-[#26231F] leading-snug">
+                    {startEnt?.name} ➔ {targetEnt?.name}
+                  </h3>
+                </div>
               </div>
               <button
                 onClick={() => setShowResultModal(false)}
-                className="p-1.5 rounded-lg text-[#6C655B] hover:bg-[#EFEAE0] cursor-pointer"
+                className="p-1.5 rounded-lg text-[#6C655B] hover:bg-[#EFEAE0] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* SCORE METRICS */}
             <div className="grid grid-cols-3 gap-2.5 mt-4">
               <div className="p-3 rounded-2xl bg-[#F6F3EC] text-center">
                 <div className="text-[11px] text-[#6C655B]">Steps</div>
@@ -1180,13 +1257,12 @@ Can you beat my bridge? ${window.location.origin}`;
                 </div>
                 <div className="text-[11px] text-[#B07D2B] font-semibold">
                   {liveStats?.mode === "live"
-                    ? `${liveStats.totalPlays} global plays`
+                    ? `${liveStats.totalPlays} plays`
                     : `Best: ${userStats.maxStreak}`}
                 </div>
               </div>
             </div>
 
-            {/* OPTIMAL PAR ROUTE */}
             {optimalPath.length > 0 && (
               <div className="mt-5 p-4 rounded-2xl bg-[#F6F3EC] border border-[#E3DDD1]">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#6C655B] mb-2.5">
@@ -1195,9 +1271,12 @@ Can you beat my bridge? ${window.location.origin}`;
                 <div className="space-y-1.5 text-sm">
                   {optimalPath.map((step, i) => (
                     <div key={i} className="flex flex-col">
-                      <span className="font-semibold text-[#26231F]">{step.entity?.name}</span>
+                      <div className="flex items-center gap-2">
+                        <Portrait entity={step.entity} size="sm" />
+                        <span className="font-semibold text-[#26231F]">{step.entity?.name}</span>
+                      </div>
                       {step.edgeToNext && (
-                        <span className="text-xs text-[#3B6B58] pl-3 border-l-2 border-[#3B6B58]/30 my-0.5">
+                        <span className="text-xs text-[#3B6B58] pl-3 ml-3.5 border-l-2 border-[#3B6B58]/30 my-1">
                           ↳ {step.edgeToNext.title}
                         </span>
                       )}
@@ -1207,7 +1286,6 @@ Can you beat my bridge? ${window.location.origin}`;
               </div>
             )}
 
-            {/* SHARE & NEXT ACTIONS */}
             <div className="mt-5 flex flex-col sm:flex-row gap-2.5">
               <button
                 onClick={handleCopyShare}
@@ -1241,7 +1319,7 @@ Can you beat my bridge? ${window.location.origin}`;
 
             {mode !== "endless" && (
               <div className="mt-4 text-center text-xs text-[#6C655B] font-mono-tech">
-                Next Daily Global puzzle in {countdown} UTC
+                Next Daily India puzzle in {countdown} UTC
               </div>
             )}
           </div>
@@ -1266,21 +1344,29 @@ Can you beat my bridge? ${window.location.origin}`;
                 <strong>Goal:</strong> Connect the <strong>Start</strong> icon to the <strong>Target</strong> icon in the fewest steps and fastest time.
               </li>
               <li>
-                <strong>Valid Links:</strong> Shared credits across <strong>Cinema & TV</strong> (cast, directors, writers, cinematographers), <strong>Music & Scores</strong> (performers, composers, lyricists), <strong>Bands</strong>, and <strong>Books/Manga</strong>.
+                <strong>What Counts as a Link?</strong>
+                <ul className="mt-1.5 space-y-1 text-xs text-[#5A5349] pl-3">
+                  <li>🤝 <strong>Meetings & Conversations:</strong> Iconic real-life meetings, interviews, recitals & dialogues (e.g., <em>Gandhi ↔ Charlie Chaplin</em>, <em>Tagore ↔ Einstein</em>).</li>
+                  <li>🏛️ <strong>History & Mentorship:</strong> Freedom movements, treaties, co-founders, teachers & mentors.</li>
+                  <li>🎭 <strong>Biopics & Portrayals:</strong> Historical figures connected to the actors, directors & authors who portrayed them.</li>
+                  <li>🏏 <strong>Cricket & Sports:</strong> World Cup teammates, rivals & Olympic pairs.</li>
+                  <li>💍 <strong>Family & Dynasties:</strong> Spouses, parents & siblings bridging worlds (e.g., <em>Virat Kohli ↔ Anushka Sharma</em>).</li>
+                  <li>🎬 <strong>Cinema, Music & Books:</strong> Co-stars, directors, composers, bands & authors.</li>
+                </ul>
               </li>
               <li>
-                <strong>Build Either Way:</strong> Click either frontier card (or <em>Switch End</em>) to build forward from Start or backward from Target. Touching ends snap together automatically!
+                <strong>Build Either Way:</strong> Click either frontier card (or <em>Switch End</em>) to build from both sides until they snap together automatically.
               </li>
               <li>
-                <strong>Taboos:</strong> Red Taboo stars and titles are banned for the day—find a smarter detour.
-              </li>
-              <li>
-                <strong>Fair Play:</strong> Daily & Grandmaster puzzles lock once completed so everyone gets one true run per day.
+                <strong>Taboos:</strong> Red Taboo figures and works are blocked for the day—find a clever detour!
               </li>
             </ul>
+            <p className="mt-4 text-[11px] text-[#8E867A] text-center">
+              Knowledge graph & portraits sourced via Wikidata & Wikimedia Commons.
+            </p>
             <button
               onClick={() => setShowHelp(false)}
-              className="mt-5 w-full py-2.5 rounded-xl bg-[#3B6B58] text-[#FFFDF9] font-semibold text-sm hover:bg-[#315B4A] transition cursor-pointer"
+              className="mt-3 w-full py-2.5 rounded-xl bg-[#3B6B58] text-[#FFFDF9] font-semibold text-sm hover:bg-[#315B4A] transition cursor-pointer"
             >
               Got It
             </button>
