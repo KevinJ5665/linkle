@@ -1,0 +1,11 @@
+{
+  "builtAt": "2026-12-17T16:27:37.873187+00:00",
+  "entityCount": 33816,
+  "edgeCount": 1526253,
+  "workCount": 60125,
+  "shardCount": 256,
+  "dailyCount": 365,
+  "grandmasterCount": 365,
+  "endlessCount": 500,
+  "totalSizeMB": 150.47
+}
