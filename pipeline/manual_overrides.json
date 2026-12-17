@@ -1,0 +1,23 @@
+{
+  "_comment": "Add brand-new releases or collaborations here using Wikidata QIDs so they appear immediately even before Wikidata updates.",
+  "extra_edges": [
+    {
+      "q1": "Q47447",
+      "q2": "Q13560138",
+      "title": "Sapphire (2025)",
+      "type": "music"
+    },
+    {
+      "q1": "Q13560138",
+      "q2": "Q15069908",
+      "title": "Angels For Each Other (2025)",
+      "type": "music"
+    },
+    {
+      "q1": "Q5276832",
+      "q2": "Q181484",
+      "title": "Hass Hass (2023)",
+      "type": "music"
+    }
+  ]
+}

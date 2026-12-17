@@ -1,0 +1,52 @@
+name: Build Linkle Knowledge Graph
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Build size (full = 35k-50k+ global stars, lite = fast test build)"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - full
+          - lite
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Compile Wikidata global knowledge graph
+        run: |
+          if [ "${{ inputs.mode }}" = "lite" ]; then
+            python pipeline/build_graph.py --lite
+          else
+            python pipeline/build_graph.py
+          fi
+
+      - name: Verify bundle size safety
+        run: |
+          du -sh public/data
+          cat public/data/meta.json
+
+      - name: Commit & push compiled shards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          git diff --staged --quiet || git commit -m "chore(data): build global knowledge shards"
+          git push
