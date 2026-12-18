@@ -1,14 +1,14 @@
 {
-  "edition": "India-First History, Portraits & Pop Culture",
-  "builtAt": "2026-12-17T17:04:15.611783+00:00",
-  "entityCount": 12107,
-  "indiaEntityCount": 5396,
-  "portraitCount": 10472,
-  "edgeCount": 258635,
-  "workCount": 25404,
+  "edition": "All-India History, Culture, DHH, Sports & Portraits",
+  "builtAt": "2026-12-18T09:05:47.641469+00:00",
+  "entityCount": 15599,
+  "indiaEntityCount": 9595,
+  "portraitCount": 11447,
+  "edgeCount": 397128,
+  "workCount": 32188,
   "shardCount": 256,
   "dailyCount": 365,
   "grandmasterCount": 365,
   "endlessCount": 500,
-  "totalSizeMB": 27.99
+  "totalSizeMB": 42.87
 }
