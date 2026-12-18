@@ -22,6 +22,7 @@
     background-color: var(--paper);
     color: var(--ink);
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -31,6 +32,10 @@
 
 .font-mono-tech {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.touch-manipulation {
+  touch-action: manipulation;
 }
 
 @keyframes gentlePop {
@@ -52,14 +57,13 @@
 }
 
 .animate-pop {
-  animation: gentlePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gentlePop 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-shake {
   animation: softShake 0.32s ease-in-out;
 }
 
-/* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

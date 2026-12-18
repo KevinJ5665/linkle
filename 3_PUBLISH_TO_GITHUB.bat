@@ -6,6 +6,14 @@ echo   LINKLE - PUBLISH TO GITHUB
 echo ========================================================
 echo.
 
+if not exist "package.json" (
+  echo [ERROR] You are running this from the wrong folder!
+  echo Copy all extracted files INTO your main E:\Codegame\linkle folder first,
+  echo then double-click 3_PUBLISH_TO_GITHUB.bat from inside E:\Codegame\linkle.
+  pause
+  exit /b 1
+)
+
 where git >nul 2>nul
 if %errorlevel% neq 0 (
   echo [ERROR] Git is not installed. Download from https://git-scm.com/download/win
@@ -47,7 +55,7 @@ git remote add origin "%REPO_URL%"
 echo.
 echo Saving your local changes...
 git add .
-git commit -m "Upgrade Linkle: India-First History, Meetings & Wikimedia Portraits"
+git commit -m "Upgrade Linkle: Mobile UX, Clickable Character Bios, All-India DHH/Punjabi/Creators, Zero En-Dashes"
 
 echo.
 echo Syncing with latest cloud build before pushing...

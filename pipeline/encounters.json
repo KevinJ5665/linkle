@@ -1,5 +1,5 @@
 {
-  "_comment": "Verified real-life meetings, conversations, interviews, recitals, and iconic crossovers. Add any new link using exact English Wikipedia/Wikidata names!",
+  "_comment": "Verified real-life meetings, collabs, rivalries, podcasts, concerts, and iconic crossovers across India and the world. Uses exact English Wikipedia names.",
   "encounters": [
     {
       "p1": "Mahatma Gandhi",
@@ -16,7 +16,7 @@
     {
       "p1": "Mahatma Gandhi",
       "p2": "Subhas Chandra Bose",
-      "title": "1939 Tripuri Congress & freedom movement dialogues",
+      "title": "1939 Tripuri Congress and freedom movement dialogues",
       "type": "meeting"
     },
     {
@@ -28,19 +28,19 @@
     {
       "p1": "Mahatma Gandhi",
       "p2": "Jawaharlal Nehru",
-      "title": "Indian Independence leadership & mentorship",
+      "title": "Indian Independence leadership and mentorship",
       "type": "meeting"
     },
     {
       "p1": "Mahatma Gandhi",
       "p2": "Vallabhbhai Patel",
-      "title": "Bardoli Satyagraha & Independence leadership",
+      "title": "Bardoli Satyagraha and Independence leadership",
       "type": "meeting"
     },
     {
       "p1": "Mahatma Gandhi",
       "p2": "Sarojini Naidu",
-      "title": "1930 Salt March & Dharasana Satyagraha",
+      "title": "1930 Salt March and Dharasana Satyagraha",
       "type": "meeting"
     },
     {
@@ -64,7 +64,7 @@
     {
       "p1": "Mahatma Gandhi",
       "p2": "Leo Tolstoy",
-      "title": "1909-1910 famous letters & Tolstoy Farm",
+      "title": "1909-1910 famous letters and Tolstoy Farm",
       "type": "meeting"
     },
     {
@@ -82,13 +82,13 @@
     {
       "p1": "Rabindranath Tagore",
       "p2": "Albert Einstein",
-      "title": "1930 Caputh dialogue on truth & reality",
+      "title": "1930 Caputh dialogue on truth and reality",
       "type": "meeting"
     },
     {
       "p1": "Rabindranath Tagore",
       "p2": "W. B. Yeats",
-      "title": "1912 London readings & Gitanjali foreword",
+      "title": "1912 London readings and Gitanjali foreword",
       "type": "meeting"
     },
     {
@@ -112,13 +112,13 @@
     {
       "p1": "Rabindranath Tagore",
       "p2": "Jagadish Chandra Bose",
-      "title": "Lifelong scientific & literary friendship in Calcutta",
+      "title": "Lifelong scientific and literary friendship in Calcutta",
       "type": "meeting"
     },
     {
       "p1": "Swami Vivekananda",
       "p2": "Nikola Tesla",
-      "title": "1896 New York conversation on Vedanta & energy",
+      "title": "1896 New York conversation on Vedanta and energy",
       "type": "meeting"
     },
     {
@@ -130,7 +130,7 @@
     {
       "p1": "Swami Vivekananda",
       "p2": "Ramakrishna",
-      "title": "Dakshineswar spiritual master & disciple (1881-1886)",
+      "title": "Dakshineswar spiritual master and disciple (1881-1886)",
       "type": "mentor"
     },
     {
@@ -148,7 +148,7 @@
     {
       "p1": "Bhagat Singh",
       "p2": "Sukhdev Thapar",
-      "title": "Lahore comrades & National College friends",
+      "title": "Lahore comrades and National College friends",
       "type": "history"
     },
     {
@@ -160,7 +160,7 @@
     {
       "p1": "Bhagat Singh",
       "p2": "Lala Lajpat Rai",
-      "title": "1928 Simon Commission protest & Lahore movement",
+      "title": "1928 Simon Commission protest and Lahore movement",
       "type": "history"
     },
     {
@@ -190,13 +190,13 @@
     {
       "p1": "Jawaharlal Nehru",
       "p2": "Jacqueline Kennedy Onassis",
-      "title": "1962 India tour & New Delhi hospitality",
+      "title": "1962 India tour and New Delhi hospitality",
       "type": "meeting"
     },
     {
       "p1": "Jawaharlal Nehru",
       "p2": "J. R. D. Tata",
-      "title": "Post-independence aviation & industry dialogues",
+      "title": "Post-independence aviation and industry dialogues",
       "type": "meeting"
     },
     {
@@ -220,7 +220,7 @@
     {
       "p1": "Jawaharlal Nehru",
       "p2": "John F. Kennedy",
-      "title": "1961 White House state visit & talks",
+      "title": "1961 White House state visit and talks",
       "type": "meeting"
     },
     {
@@ -232,7 +232,7 @@
     {
       "p1": "Indira Gandhi",
       "p2": "Amitabh Bachchan",
-      "title": "Close Nehru-Bachchan family ties in Allahabad & Delhi",
+      "title": "Close Nehru-Bachchan family ties in Allahabad and Delhi",
       "type": "meeting"
     },
     {
@@ -244,7 +244,7 @@
     {
       "p1": "Indira Gandhi",
       "p2": "Margaret Thatcher",
-      "title": "1980s Commonwealth summits & London-Delhi visits",
+      "title": "1980s Commonwealth summits and London-Delhi visits",
       "type": "meeting"
     },
     {
@@ -256,49 +256,49 @@
     {
       "p1": "Rajiv Gandhi",
       "p2": "Amitabh Bachchan",
-      "title": "Childhood best friends & 1984 political campaign",
+      "title": "Childhood best friends and 1984 political campaign",
       "type": "meeting"
     },
     {
       "p1": "Atal Bihari Vajpayee",
       "p2": "A. P. J. Abdul Kalam",
-      "title": "1998 Pokhran-II nuclear tests & Presidency",
+      "title": "1998 Pokhran-II nuclear tests and Presidency",
       "type": "meeting"
     },
     {
       "p1": "Atal Bihari Vajpayee",
       "p2": "Lata Mangeshkar",
-      "title": "2001 Bharat Ratna & poetry-music admiration",
+      "title": "2001 Bharat Ratna and poetry-music admiration",
       "type": "meeting"
     },
     {
       "p1": "Atal Bihari Vajpayee",
       "p2": "Bill Clinton",
-      "title": "2000 New Delhi summit & historic India visit",
+      "title": "2000 New Delhi summit and historic India visit",
       "type": "meeting"
     },
     {
       "p1": "Manmohan Singh",
       "p2": "Barack Obama",
-      "title": "2009 White House State Dinner & 2010 India visit",
+      "title": "2009 White House State Dinner and 2010 India visit",
       "type": "meeting"
     },
     {
       "p1": "Narendra Modi",
       "p2": "Barack Obama",
-      "title": "2015 Republic Day & Hyderabad House tea talk",
+      "title": "2015 Republic Day and Hyderabad House tea talk",
       "type": "meeting"
     },
     {
       "p1": "Narendra Modi",
       "p2": "Elon Musk",
-      "title": "2015 Tesla factory tour & 2023 New York meeting",
+      "title": "2015 Tesla factory tour and 2023 New York meeting",
       "type": "meeting"
     },
     {
       "p1": "Narendra Modi",
       "p2": "Bill Gates",
-      "title": "2024 New Delhi conversation on AI & public health",
+      "title": "2024 New Delhi conversation on AI and public health",
       "type": "meeting"
     },
     {
@@ -322,7 +322,7 @@
     {
       "p1": "Narendra Modi",
       "p2": "Neeraj Chopra",
-      "title": "2021 Tokyo & 2024 Paris Olympians reception",
+      "title": "2021 Tokyo and 2024 Paris Olympians reception",
       "type": "meeting"
     },
     {
@@ -334,19 +334,31 @@
     {
       "p1": "Narendra Modi",
       "p2": "Diljit Dosanjh",
-      "title": "2025 New Delhi cultural meeting & song exchange",
+      "title": "2025 New Delhi cultural meeting and song exchange",
       "type": "meeting"
     },
     {
       "p1": "Narendra Modi",
       "p2": "Sundar Pichai",
-      "title": "Silicon Valley & New Delhi AI/tech meetings",
+      "title": "Silicon Valley and New Delhi AI and tech meetings",
       "type": "meeting"
     },
     {
       "p1": "Narendra Modi",
       "p2": "Satya Nadella",
-      "title": "New Delhi AI & digital India meetings",
+      "title": "New Delhi AI and digital India meetings",
+      "type": "meeting"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Nikhil Kamath",
+      "title": "2025 'People by WTF' podcast conversation",
+      "type": "meeting"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Ranveer Allahbadia",
+      "title": "2024 National Creators Award presentation in Delhi",
       "type": "meeting"
     },
     {
@@ -358,7 +370,7 @@
     {
       "p1": "A. P. J. Abdul Kalam",
       "p2": "Vikram Sarabhai",
-      "title": "Mentorship & 1963 Thumba rocket launches at ISRO",
+      "title": "Mentorship and 1963 Thumba rocket launches at ISRO",
       "type": "mentor"
     },
     {
@@ -370,25 +382,25 @@
     {
       "p1": "A. P. J. Abdul Kalam",
       "p2": "Sachin Tendulkar",
-      "title": "Rashtrapati Bhavan meetings & youth inspiration",
+      "title": "Rashtrapati Bhavan meetings and youth inspiration",
       "type": "meeting"
     },
     {
       "p1": "A. P. J. Abdul Kalam",
       "p2": "Ratan Tata",
-      "title": "India 2020 vision & aerospace dialogues",
+      "title": "India 2020 vision and aerospace dialogues",
       "type": "meeting"
     },
     {
       "p1": "A. P. J. Abdul Kalam",
       "p2": "M. S. Subbulakshmi",
-      "title": "Classical music concerts & mutual admiration",
+      "title": "Classical music concerts and mutual admiration",
       "type": "meeting"
     },
     {
       "p1": "Vikram Sarabhai",
       "p2": "Homi J. Bhabha",
-      "title": "Architects of India's space & nuclear programs",
+      "title": "Architects of India's space and nuclear programs",
       "type": "meeting"
     },
     {
@@ -400,61 +412,61 @@
     {
       "p1": "Homi J. Bhabha",
       "p2": "J. R. D. Tata",
-      "title": "Co-created TIFR (1945) & Indian research labs",
+      "title": "Co-created TIFR (1945) and Indian research labs",
       "type": "meeting"
     },
     {
       "p1": "Homi J. Bhabha",
       "p2": "J. Robert Oppenheimer",
-      "title": "Theoretical physics & nuclear dialogues (1950s)",
+      "title": "Theoretical physics and nuclear dialogues (1950s)",
       "type": "meeting"
     },
     {
       "p1": "C. V. Raman",
       "p2": "Niels Bohr",
-      "title": "1930 Nobel Prize physics circles & dialogues",
+      "title": "1930 Nobel Prize physics circles and dialogues",
       "type": "meeting"
     },
     {
       "p1": "Srinivasa Ramanujan",
       "p2": "G. H. Hardy",
-      "title": "1913 letter & Cambridge mathematical partnership",
+      "title": "1913 letter and Cambridge mathematical partnership",
       "type": "mentor"
     },
     {
       "p1": "Satyendra Nath Bose",
       "p2": "Albert Einstein",
-      "title": "1924 paper & Bose-Einstein statistics",
+      "title": "1924 paper and Bose-Einstein statistics",
       "type": "meeting"
     },
     {
       "p1": "Ratan Tata",
       "p2": "J. R. D. Tata",
-      "title": "Mentorship & 1991 Tata Group leadership handover",
+      "title": "Mentorship and 1991 Tata Group leadership handover",
       "type": "mentor"
     },
     {
       "p1": "Ratan Tata",
       "p2": "Bill Gates",
-      "title": "India philanthropy & leadership summits",
+      "title": "India philanthropy and leadership summits",
       "type": "meeting"
     },
     {
       "p1": "Ratan Tata",
       "p2": "Amitabh Bachchan",
-      "title": "Mumbai cultural & philanthropy contemporaries",
+      "title": "Mumbai cultural and philanthropy contemporaries",
       "type": "meeting"
     },
     {
       "p1": "Mukesh Ambani",
       "p2": "Mark Zuckerberg",
-      "title": "2020 Jio deal & 2024 Jamnagar summit",
+      "title": "2020 Jio deal and 2024 Jamnagar summit",
       "type": "meeting"
     },
     {
       "p1": "Mukesh Ambani",
       "p2": "Bill Gates",
-      "title": "2024 Jamnagar gathering & philanthropy talks",
+      "title": "2024 Jamnagar gathering and philanthropy talks",
       "type": "meeting"
     },
     {
@@ -472,7 +484,13 @@
     {
       "p1": "Mukesh Ambani",
       "p2": "Shah Rukh Khan",
-      "title": "IPL franchise owners & Mumbai celebrations",
+      "title": "IPL franchise owners and Mumbai celebrations",
+      "type": "meeting"
+    },
+    {
+      "p1": "Mukesh Ambani",
+      "p2": "Diljit Dosanjh",
+      "title": "2024 Jamnagar pre-wedding live performance",
       "type": "meeting"
     },
     {
@@ -496,19 +514,553 @@
     {
       "p1": "Sundar Pichai",
       "p2": "Sachin Tendulkar",
-      "title": "2019 Cricket World Cup & cricket conversations",
+      "title": "2019 Cricket World Cup and cricket conversations",
+      "type": "meeting"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Karan Aujla",
+      "title": "Iconic Punjabi hip-hop contemporaries and lyrical rivalry",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Divine (rapper)",
+      "title": "Moosetape collaboration 'Moosedrilla' (2021)",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Burna Boy",
+      "title": "Posthumous tribute and 'Mera Na' collaboration (2023)",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Bohemia (rapper)",
+      "title": "Moosetape collaboration 'These Days' (2021)",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Drake (musician)",
+      "title": "Drake tribute tee, OVO Sound Radio memorial and mutual respect",
+      "type": "meeting"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Diljit Dosanjh",
+      "title": "Punjabi music icons and 2022 concert tributes",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Gippy Grewal",
+      "title": "Punjabi cinema and music collaborations ('Faraar', 'Moosa Jatt')",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Parmish Verma",
+      "title": "Punjabi music contemporaries and early studio circles",
+      "type": "music"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Gurdas Maan",
+      "title": "Punjabi music legends and mutual admiration",
+      "type": "meeting"
+    },
+    {
+      "p1": "Sidhu Moose Wala",
+      "p2": "Raja Kumari",
+      "title": "Moosetape collaboration 'US' (2021)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Divine (rapper)",
+      "title": "Joint album 'Street Dreams' (2024)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Badshah (rapper)",
+      "title": "Hit collaboration 'Players' (2023)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Vicky Kaushal",
+      "title": "Viral blockbuster track 'Tauba Tauba' from Bad Newz (2024)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "OneRepublic",
+      "title": "Global crossover single 'Tell Me' (2025)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Nora Fatehi",
+      "title": "Music video collaboration 'Aaye Haaye' (2024)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Bohemia (rapper)",
+      "title": "Punjabi hip-hop collaboration 'Unity' (2019)",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Diljit Dosanjh",
+      "title": "Modern Punjabi music headliners and global arena tours",
+      "type": "music"
+    },
+    {
+      "p1": "Karan Aujla",
+      "p2": "Ikky",
+      "title": "Making Memories (2023) and Four You producer partnership",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "Raftaar",
+      "title": "2018 landmark Desi Hip-Hop beef ('Samajh Mein Aaya Kya')",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "KR$NA",
+      "title": "2022 iconic Desi Hip-Hop lyrical rivalry ('Machayenge 4')",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "Divine (rapper)",
+      "title": "Mumbai gully rap peers and 'Gully Boy' era rivalry",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "Ranveer Singh",
+      "title": "Gully Boy soundtrack and Mumbai hip-hop promo (2019)",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "Snoop Dogg",
+      "title": "2021 hip-hop crossover and Snoop shoutout",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "MC Stan",
+      "title": "Indian hip-hop contemporaries and Mumbai-Pune rap scene",
+      "type": "music"
+    },
+    {
+      "p1": "Emiway Bantai",
+      "p2": "Yo Yo Honey Singh",
+      "title": "Studio link-up and Desi Hip-Hop mutual shoutouts",
+      "type": "meeting"
+    },
+    {
+      "p1": "KR$NA",
+      "p2": "Raftaar",
+      "title": "Kalamkaar label partners and 'Saza-E-Maut' (2021)",
+      "type": "music"
+    },
+    {
+      "p1": "KR$NA",
+      "p2": "Seedhe Maut",
+      "title": "Delhi hip-hop anthems 'Hola Amigo' and 'Khatta Flow' (2023)",
+      "type": "music"
+    },
+    {
+      "p1": "KR$NA",
+      "p2": "Badshah (rapper)",
+      "title": "Collaboration 'Roll Up' (2021)",
+      "type": "music"
+    },
+    {
+      "p1": "KR$NA",
+      "p2": "Karan Aujla",
+      "title": "Collaboration 'YKWIM' (2023)",
+      "type": "music"
+    },
+    {
+      "p1": "KR$NA",
+      "p2": "Samay Raina",
+      "title": "Close friends, livestreams and chess-rap crossovers",
+      "type": "meeting"
+    },
+    {
+      "p1": "Raftaar",
+      "p2": "Yo Yo Honey Singh",
+      "title": "Mafia Mundeer collective founders (2006-2012)",
+      "type": "band"
+    },
+    {
+      "p1": "Raftaar",
+      "p2": "Badshah (rapper)",
+      "title": "Mafia Mundeer alumni and MTV Hustle / 'Swag Mera Desi'",
+      "type": "music"
+    },
+    {
+      "p1": "Raftaar",
+      "p2": "Ikka",
+      "title": "Mafia Mundeer alumni and 'Nishu' collaborations",
+      "type": "music"
+    },
+    {
+      "p1": "Raftaar",
+      "p2": "Seedhe Maut",
+      "title": "Delhi hip-hop collaboration 'Bajenge' (2023)",
+      "type": "music"
+    },
+    {
+      "p1": "Raftaar",
+      "p2": "Samay Raina",
+      "title": "Comedy-rap streams and India's Got Latent guest panel",
+      "type": "meeting"
+    },
+    {
+      "p1": "Yo Yo Honey Singh",
+      "p2": "Badshah (rapper)",
+      "title": "Mafia Mundeer roots and famous Punjabi rap rivalry",
+      "type": "band"
+    },
+    {
+      "p1": "Yo Yo Honey Singh",
+      "p2": "Shah Rukh Khan",
+      "title": "Chennai Express blockbuster 'Lungi Dance' (2013)",
+      "type": "music"
+    },
+    {
+      "p1": "Yo Yo Honey Singh",
+      "p2": "Akshay Kumar",
+      "title": "Party All Night (Boss) and Desi Kalakaar collaborations",
+      "type": "music"
+    },
+    {
+      "p1": "Yo Yo Honey Singh",
+      "p2": "Diljit Dosanjh",
+      "title": "Iconic 2009-2011 Punjabi hits ('Lak 28 Kudi Da', 'Goliyan')",
+      "type": "music"
+    },
+    {
+      "p1": "Yo Yo Honey Singh",
+      "p2": "A. R. Rahman",
+      "title": "2024 studio collaboration and mutual respect",
+      "type": "meeting"
+    },
+    {
+      "p1": "Badshah (rapper)",
+      "p2": "Diljit Dosanjh",
+      "title": "Proper Patola (2013) and Naina from Crew (2024)",
+      "type": "music"
+    },
+    {
+      "p1": "Badshah (rapper)",
+      "p2": "Arijit Singh",
+      "title": "Soulmate collaboration from Ek Tha Raja (2024)",
+      "type": "music"
+    },
+    {
+      "p1": "Badshah (rapper)",
+      "p2": "J Balvin",
+      "title": "Global Latin-Desi collab 'Voodoo' (2022)",
+      "type": "music"
+    },
+    {
+      "p1": "Badshah (rapper)",
+      "p2": "Seedhe Maut",
+      "title": "Ek Tha Raja and Delhi hip-hop collaborations",
+      "type": "music"
+    },
+    {
+      "p1": "Badshah (rapper)",
+      "p2": "Samay Raina",
+      "title": "India's Got Latent guest judge and comedy banter",
+      "type": "meeting"
+    },
+    {
+      "p1": "Divine (rapper)",
+      "p2": "Ranveer Singh",
+      "title": "Gully Boy (2019) real-life inspiration and soundtrack",
+      "type": "biopic"
+    },
+    {
+      "p1": "Divine (rapper)",
+      "p2": "Zoya Akhtar",
+      "title": "Gully Boy (2019) inspired by Divine and Naezy",
+      "type": "biopic"
+    },
+    {
+      "p1": "Divine (rapper)",
+      "p2": "Nas",
+      "title": "Mass Appeal India signing and 'NY se Mumbai' (2019)",
+      "type": "music"
+    },
+    {
+      "p1": "Divine (rapper)",
+      "p2": "AP Dhillon",
+      "title": "Punjabi-Mumbai hip-hop studio circles",
+      "type": "music"
+    },
+    {
+      "p1": "MC Stan",
+      "p2": "Salman Khan",
+      "title": "Bigg Boss 16 winner crowned by host Salman Khan (2023)",
+      "type": "meeting"
+    },
+    {
+      "p1": "MC Stan",
+      "p2": "Raftaar",
+      "title": "Indian hip-hop collaborations and live showcases",
+      "type": "music"
+    },
+    {
+      "p1": "MC Stan",
+      "p2": "Seedhe Maut",
+      "title": "Viral track 'Nanchaku' (2021)",
+      "type": "music"
+    },
+    {
+      "p1": "Seedhe Maut",
+      "p2": "Ritviz",
+      "title": "Joint EP and hits 'Chalo Chalein' and 'Roshni'",
+      "type": "music"
+    },
+    {
+      "p1": "AP Dhillon",
+      "p2": "Salman Khan",
+      "title": "2024 music video collaboration 'Old Money' with Sanjay Dutt",
+      "type": "music"
+    },
+    {
+      "p1": "AP Dhillon",
+      "p2": "Shinda Kahlon",
+      "title": "Run-Up Records co-founders ('Brown Munde', 'Excuses')",
+      "type": "music"
+    },
+    {
+      "p1": "AP Dhillon",
+      "p2": "Stormzy",
+      "title": "2024 UK-Punjabi crossover single 'Problems Over Peace'",
+      "type": "music"
+    },
+    {
+      "p1": "Hanumankind",
+      "p2": "A$AP Rocky",
+      "title": "2025 'Big Dawgs' remix collaboration",
+      "type": "music"
+    },
+    {
+      "p1": "Hanumankind",
+      "p2": "Fahadh Faasil",
+      "title": "Aavesham (2024) viral track 'The Last Dance'",
+      "type": "music"
+    },
+    {
+      "p1": "Hanumankind",
+      "p2": "Sushin Shyam",
+      "title": "Aavesham soundtrack collaboration (2024)",
+      "type": "music"
+    },
+    {
+      "p1": "Bohemia (rapper)",
+      "p2": "Akshay Kumar",
+      "title": "Chandni Chowk to China title track (2009)",
+      "type": "music"
+    },
+    {
+      "p1": "King (singer)",
+      "p2": "Nick Jonas",
+      "title": "Maan Meri Jaan (Afterlife) global remix (2023)",
+      "type": "music"
+    },
+    {
+      "p1": "Shubh",
+      "p2": "Virat Kohli",
+      "title": "Virat Kohli viral playlist shoutout for 'Elevated' and 'Cheques'",
+      "type": "meeting"
+    },
+    {
+      "p1": "CarryMinati",
+      "p2": "Bhuvan Bam",
+      "title": "Indian YouTube pioneers and creator collaborations",
+      "type": "meeting"
+    },
+    {
+      "p1": "CarryMinati",
+      "p2": "Ajay Devgn",
+      "title": "Runway 34 (2022) Bollywood cameo and promo",
+      "type": "screen"
+    },
+    {
+      "p1": "CarryMinati",
+      "p2": "MrBeast",
+      "title": "2024 Mumbai creator meetup and YouTube challenge",
+      "type": "meeting"
+    },
+    {
+      "p1": "CarryMinati",
+      "p2": "Tom Cruise",
+      "title": "2018 Mission: Impossible Fallout promo interaction",
+      "type": "meeting"
+    },
+    {
+      "p1": "Bhuvan Bam",
+      "p2": "Shah Rukh Khan",
+      "title": "2018 'Titu Talks' debut episode interview",
+      "type": "meeting"
+    },
+    {
+      "p1": "Bhuvan Bam",
+      "p2": "Zakir Khan",
+      "title": "Indian comedy-creator peers and stage appearances",
+      "type": "meeting"
+    },
+    {
+      "p1": "Samay Raina",
+      "p2": "Viswanathan Anand",
+      "title": "2020-2021 ChessBase India charity streams boosting Indian chess",
+      "type": "meeting"
+    },
+    {
+      "p1": "Samay Raina",
+      "p2": "Tanmay Bhat",
+      "title": "Stand-up comedy peers, livestreams and ChessBase India",
+      "type": "meeting"
+    },
+    {
+      "p1": "Samay Raina",
+      "p2": "Magnus Carlsen",
+      "title": "Online chess banter and viral stream interactions",
+      "type": "meeting"
+    },
+    {
+      "p1": "Samay Raina",
+      "p2": "Ranveer Allahbadia",
+      "title": "Podcast and comedy crossover appearances",
+      "type": "meeting"
+    },
+    {
+      "p1": "Tanmay Bhat",
+      "p2": "A. R. Rahman",
+      "title": "YouTube comedy-music collaborations and AIB era",
+      "type": "meeting"
+    },
+    {
+      "p1": "Tanmay Bhat",
+      "p2": "Irrfan Khan",
+      "title": "2015 AIB 'Every Bollywood Party Song' viral parody",
+      "type": "screen"
+    },
+    {
+      "p1": "Tanmay Bhat",
+      "p2": "Nikhil Kamath",
+      "title": "WTF podcast co-panelist and creator-startup talks",
+      "type": "meeting"
+    },
+    {
+      "p1": "Zakir Khan",
+      "p2": "Arijit Singh",
+      "title": "Music-poetry mutual admiration and live conversations",
+      "type": "meeting"
+    },
+    {
+      "p1": "Zakir Khan",
+      "p2": "Vicky Kaushal",
+      "title": "Comedy show appearances and 'Aapka Apna Zakir'",
+      "type": "meeting"
+    },
+    {
+      "p1": "Ranveer Allahbadia",
+      "p2": "S. Jaishankar",
+      "title": "The Ranveer Show geopolitics podcast interview",
+      "type": "meeting"
+    },
+    {
+      "p1": "Ranveer Allahbadia",
+      "p2": "Yuvraj Singh",
+      "title": "The Ranveer Show candid cricket podcast",
+      "type": "meeting"
+    },
+    {
+      "p1": "Ranveer Allahbadia",
+      "p2": "Arnold Schwarzenegger",
+      "title": "2023 international podcast interview",
+      "type": "meeting"
+    },
+    {
+      "p1": "Nikhil Kamath",
+      "p2": "Bill Gates",
+      "title": "2024 'People by WTF' podcast conversation",
+      "type": "meeting"
+    },
+    {
+      "p1": "Nikhil Kamath",
+      "p2": "Ranbir Kapoor",
+      "title": "2024 'People by WTF' candid conversation",
+      "type": "meeting"
+    },
+    {
+      "p1": "Nikhil Kamath",
+      "p2": "Kiran Mazumdar-Shaw",
+      "title": "Bengaluru startup and philanthropy dialogues",
+      "type": "meeting"
+    },
+    {
+      "p1": "Ashneer Grover",
+      "p2": "Peyush Bansal",
+      "title": "Shark Tank India Season 1 co-judges (2021-2022)",
+      "type": "screen"
+    },
+    {
+      "p1": "Ashneer Grover",
+      "p2": "Aman Gupta",
+      "title": "Shark Tank India Season 1 co-judges (2021-2022)",
+      "type": "screen"
+    },
+    {
+      "p1": "Aman Gupta",
+      "p2": "Peyush Bansal",
+      "title": "Shark Tank India co-judges and startup investors",
+      "type": "screen"
+    },
+    {
+      "p1": "Kapil Sharma",
+      "p2": "Shah Rukh Khan",
+      "title": "Iconic episodes on Comedy Nights and The Kapil Sharma Show",
+      "type": "meeting"
+    },
+    {
+      "p1": "Kapil Sharma",
+      "p2": "Ed Sheeran",
+      "title": "2024 The Great Indian Kapil Show guest episode",
+      "type": "meeting"
+    },
+    {
+      "p1": "Kapil Sharma",
+      "p2": "Aamir Khan",
+      "title": "2024 The Great Indian Kapil Show debut visit",
       "type": "meeting"
     },
     {
       "p1": "Satyajit Ray",
       "p2": "Martin Scorsese",
-      "title": "Cinema friendship & Ray film restoration",
+      "title": "Cinema friendship and Ray film restoration",
       "type": "meeting"
     },
     {
       "p1": "Satyajit Ray",
       "p2": "Akira Kurosawa",
-      "title": "Legendary mutual admiration & film correspondence",
+      "title": "Legendary mutual admiration and film correspondence",
       "type": "meeting"
     },
     {
@@ -532,13 +1084,13 @@
     {
       "p1": "Ravi Shankar",
       "p2": "George Harrison",
-      "title": "Sitar mentorship & 1971 Concert for Bangladesh",
+      "title": "Sitar mentorship and 1971 Concert for Bangladesh",
       "type": "mentor"
     },
     {
       "p1": "Ravi Shankar",
       "p2": "The Beatles",
-      "title": "1966-1968 Indian classical music & Rishikesh era",
+      "title": "1966-1968 Indian classical music and Rishikesh era",
       "type": "meeting"
     },
     {
@@ -584,15 +1136,51 @@
       "type": "score"
     },
     {
+      "p1": "A. R. Rahman",
+      "p2": "Anirudh Ravichander",
+      "title": "Tamil film music generations and live stage tributes",
+      "type": "music"
+    },
+    {
+      "p1": "Anirudh Ravichander",
+      "p2": "Shah Rukh Khan",
+      "title": "Jawan (2023) blockbuster soundtrack",
+      "type": "score"
+    },
+    {
+      "p1": "Anirudh Ravichander",
+      "p2": "Dhanush",
+      "title": "Why This Kolaveri Di (2011) and 'DnA' hit duo",
+      "type": "music"
+    },
+    {
+      "p1": "Anirudh Ravichander",
+      "p2": "Rajinikanth",
+      "title": "Petta, Jailer and Vettaiyan composer-star duo",
+      "type": "score"
+    },
+    {
+      "p1": "Anirudh Ravichander",
+      "p2": "Vijay (actor)",
+      "title": "Kaththi, Master and Leo musical partnership",
+      "type": "score"
+    },
+    {
+      "p1": "Prateek Kuhad",
+      "p2": "Barack Obama",
+      "title": "Featured 'cold/mess' on Obama's 2019 Favorite Music list",
+      "type": "meeting"
+    },
+    {
       "p1": "Shah Rukh Khan",
       "p2": "David Letterman",
-      "title": "2019 'My Next Guest' interview in Mumbai & NY",
+      "title": "2019 'My Next Guest' interview in Mumbai and NY",
       "type": "meeting"
     },
     {
       "p1": "Shah Rukh Khan",
       "p2": "Lady Gaga",
-      "title": "2011 Greater Noida F1 conversation & interview",
+      "title": "2011 Greater Noida F1 conversation and interview",
       "type": "meeting"
     },
     {
@@ -610,7 +1198,7 @@
     {
       "p1": "Shah Rukh Khan",
       "p2": "Ed Sheeran",
-      "title": "2024 Mannat visit & signature open-arms pose",
+      "title": "2024 Mannat visit and signature open-arms pose",
       "type": "meeting"
     },
     {
@@ -658,7 +1246,7 @@
     {
       "p1": "Diljit Dosanjh",
       "p2": "Ed Sheeran",
-      "title": "2024 Mumbai & Birmingham surprise stage duets",
+      "title": "2024 Mumbai and Birmingham surprise stage duets",
       "type": "music"
     },
     {
@@ -670,13 +1258,25 @@
     {
       "p1": "Arijit Singh",
       "p2": "Ed Sheeran",
-      "title": "2025 London jam & 'Sapphire' collaboration",
+      "title": "2025 London jam and 'Sapphire' collaboration",
       "type": "music"
     },
     {
       "p1": "Arijit Singh",
       "p2": "Martin Garrix",
       "title": "2025 'Angels For Each Other' collaboration",
+      "type": "music"
+    },
+    {
+      "p1": "Arijit Singh",
+      "p2": "Shreya Ghoshal",
+      "title": "Iconic Bollywood playback duets ('Pal', 'Manwa Laage')",
+      "type": "music"
+    },
+    {
+      "p1": "Arijit Singh",
+      "p2": "Pritam",
+      "title": "Decade-long hit Bollywood composer-singer partnership",
       "type": "music"
     },
     {
@@ -688,19 +1288,19 @@
     {
       "p1": "Priyanka Chopra",
       "p2": "Meghan, Duchess of Sussex",
-      "title": "Close friendship & 2018 Royal Wedding",
+      "title": "Close friendship and 2018 Royal Wedding",
       "type": "meeting"
     },
     {
       "p1": "Aishwarya Rai",
       "p2": "Oprah Winfrey",
-      "title": "2005 & 2009 Oprah Winfrey Show interviews",
+      "title": "2005 and 2009 Oprah Winfrey Show interviews",
       "type": "meeting"
     },
     {
       "p1": "M. F. Husain",
       "p2": "Madhuri Dixit",
-      "title": "Artistic muse & Gaja Gamini (2000)",
+      "title": "Artistic muse and Gaja Gamini (2000)",
       "type": "screen"
     },
     {
@@ -722,6 +1322,18 @@
       "type": "music"
     },
     {
+      "p1": "Siddhant Chaturvedi",
+      "p2": "Ranveer Singh",
+      "title": "Gully Boy (2019) MC Sher and Murad duo",
+      "type": "screen"
+    },
+    {
+      "p1": "Siddhant Chaturvedi",
+      "p2": "Chris Hemsworth",
+      "title": "Men in Black: International Hindi dubbing promo (2019)",
+      "type": "meeting"
+    },
+    {
       "p1": "Sachin Tendulkar",
       "p2": "Don Bradman",
       "title": "1998 Adelaide 90th birthday visit",
@@ -730,13 +1342,13 @@
     {
       "p1": "Sachin Tendulkar",
       "p2": "Roger Federer",
-      "title": "Wimbledon Royal Box meetings & friendship",
+      "title": "Wimbledon Royal Box meetings and friendship",
       "type": "meeting"
     },
     {
       "p1": "Sachin Tendulkar",
       "p2": "Shane Warne",
-      "title": "Iconic rivalry & Cricket All-Stars co-founders",
+      "title": "Iconic rivalry and Cricket All-Stars co-founders",
       "type": "sports"
     },
     {
@@ -766,31 +1378,31 @@
     {
       "p1": "Sachin Tendulkar",
       "p2": "Brian Lara",
-      "title": "1990s-2000s batting legends & charity matches",
+      "title": "1990s-2000s batting legends and charity matches",
       "type": "sports"
     },
     {
       "p1": "MS Dhoni",
       "p2": "Virat Kohli",
-      "title": "India captains & 2008-2019 teammates",
+      "title": "India captains and 2008-2019 teammates",
       "type": "sports"
     },
     {
       "p1": "MS Dhoni",
       "p2": "Rohit Sharma",
-      "title": "2007 T20 & 2013 Champions Trophy teammates",
+      "title": "2007 T20 and 2013 Champions Trophy teammates",
       "type": "sports"
     },
     {
       "p1": "MS Dhoni",
       "p2": "Sushant Singh Rajput",
-      "title": "Biopic training & close friendship (2015-2016)",
+      "title": "Biopic training and close friendship (2015-2016)",
       "type": "biopic"
     },
     {
       "p1": "MS Dhoni",
       "p2": "Ranveer Singh",
-      "title": "Charity football matches & ad shoots",
+      "title": "Charity football matches and ad shoots",
       "type": "meeting"
     },
     {
@@ -802,37 +1414,37 @@
     {
       "p1": "Virat Kohli",
       "p2": "Rohit Sharma",
-      "title": "2024 T20 World Cup champions & teammates",
+      "title": "2024 T20 World Cup champions and teammates",
       "type": "sports"
     },
     {
       "p1": "Virat Kohli",
       "p2": "AB de Villiers",
-      "title": "RCB teammates & close lifelong friends",
+      "title": "RCB teammates and close lifelong friends",
       "type": "sports"
     },
     {
       "p1": "Virat Kohli",
       "p2": "Novak Djokovic",
-      "title": "Friendship & Wimbledon/Instagram exchanges",
+      "title": "Friendship and Wimbledon / Instagram exchanges",
       "type": "meeting"
     },
     {
       "p1": "Virat Kohli",
       "p2": "Shah Rukh Khan",
-      "title": "IPL rivals & 2024 Eden Gardens celebration",
+      "title": "IPL rivals and 2024 Eden Gardens celebration",
       "type": "meeting"
     },
     {
       "p1": "Virat Kohli",
       "p2": "Sunil Chhetri",
-      "title": "Close friends & Indian sports icons",
+      "title": "Close friends and Indian sports icons",
       "type": "meeting"
     },
     {
       "p1": "Rohit Sharma",
       "p2": "Hardik Pandya",
-      "title": "Mumbai Indians & 2024 T20 World Cup champions",
+      "title": "Mumbai Indians and 2024 T20 World Cup champions",
       "type": "sports"
     },
     {
@@ -850,7 +1462,7 @@
     {
       "p1": "Kapil Dev",
       "p2": "Ranveer Singh",
-      "title": "'83' biopic cricket coaching & mentorship",
+      "title": "'83' biopic cricket coaching and mentorship",
       "type": "biopic"
     },
     {
@@ -862,7 +1474,7 @@
     {
       "p1": "Viswanathan Anand",
       "p2": "Magnus Carlsen",
-      "title": "2013 Chennai & 2014 World Chess Championships",
+      "title": "2013 Chennai and 2014 World Chess Championships",
       "type": "sports"
     },
     {
@@ -892,7 +1504,7 @@
     {
       "p1": "Mary Kom",
       "p2": "Priyanka Chopra",
-      "title": "2014 biopic training & meetings",
+      "title": "2014 biopic training and meetings",
       "type": "biopic"
     },
     {

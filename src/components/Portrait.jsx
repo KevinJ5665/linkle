@@ -18,6 +18,7 @@ const SIZE_CLASSES = {
   md: { box: "w-9 h-9 rounded-xl text-xs", px: 120 },
   lg: { box: "w-11 h-11 rounded-xl text-sm", px: 160 },
   xl: { box: "w-12 h-12 rounded-2xl text-sm", px: 180 },
+  hero: { box: "w-28 h-28 sm:w-32 sm:h-32 rounded-3xl text-3xl", px: 480 },
 };
 
 function getInitials(name = "") {
@@ -31,9 +32,15 @@ function getInitials(name = "") {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export default function Portrait({ entity, size = "lg", muted = false, className = "" }) {
+export default function Portrait({
+  entity,
+  size = "lg",
+  muted = false,
+  overrideSrc = null,
+  className = "",
+}) {
   const cfg = SIZE_CLASSES[size] || SIZE_CLASSES.lg;
-  const src = getPortraitUrl(entity, cfg.px);
+  const src = overrideSrc || getPortraitUrl(entity, cfg.px);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 

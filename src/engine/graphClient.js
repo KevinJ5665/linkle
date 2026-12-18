@@ -1,14 +1,67 @@
 const SHARD_COUNT = 256;
 const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026
 
-function normalizeText(str) {
+const INDIAN_ALIASES = {
+  srk: "shah rukh khan",
+  kingkhan: "shah rukh khan",
+  bigb: "amitabh bachchan",
+  sallu: "salman khan",
+  bhaijaan: "salman khan",
+  msd: "ms dhoni",
+  thala: "ms dhoni",
+  mahi: "ms dhoni",
+  chiku: "virat kohli",
+  hitman: "rohit sharma",
+  masterblaster: "sachin tendulkar",
+  bapu: "mahatma gandhi",
+  netaji: "subhas chandra bose",
+  babasaheb: "b r ambedkar",
+  sardarpatel: "vallabhbhai patel",
+  apj: "a p j abdul kalam",
+  kalam: "a p j abdul kalam",
+  moosewala: "sidhu moose wala",
+  sidhumoosewala: "sidhu moose wala",
+  siddhumoosewala: "sidhu moose wala",
+  aujla: "karan aujla",
+  emiway: "emiway bantai",
+  bantai: "emiway bantai",
+  krsna: "krsna",
+  honeysingh: "yo yo honey singh",
+  yoyo: "yo yo honey singh",
+  arr: "a r rahman",
+  thalaiva: "rajinikanth",
+  fafa: "fahadh faasil",
+  dq: "dulquer salmaan",
+  carry: "carryminati",
+  bbkivines: "bhuvan bam",
+  beerbiceps: "ranveer allahbadia",
+  ntr: "n t rama rao jr",
+  jrntr: "n t rama rao jr",
+};
+
+export function stripDashes(str = "") {
+  return String(str)
+    .replace(/\u2013/g, "-")
+    .replace(/\u2014/g, " - ");
+}
+
+function normalizeText(str = "") {
   return str
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 }
 
-export function getPortraitUrl(entity, width = 160) {
+// Phonetic/fuzzy collapse for Indian spellings (e.g. Siddhu -> Sidhu, Rajnikanth -> Rajinikanth)
+function fuzzyKey(str = "") {
+  return normalizeText(str)
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/([a-z])\1+/g, "$1")
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u");
+}
+
+export function getPortraitUrl(entity, width = 180) {
   if (!entity || !entity.img) return null;
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(entity.img)}?width=${width}`;
 }
@@ -19,6 +72,7 @@ class LinkleGraphClient {
     this.byId = new Map();
     this.shardCache = new Map();
     this.pendingShards = new Map();
+    this.bioCache = new Map();
     this.puzzles = null;
     this.meta = null;
     this.ready = false;
@@ -52,14 +106,15 @@ class LinkleGraphClient {
 
     for (const row of this.entities) {
       const id = row[0];
-      const name = row[1];
-      const role = row[2];
-      const country = row[3];
+      const name = stripDashes(row[1]);
+      const role = stripDashes(row[2]);
+      const country = stripDashes(row[3]);
       const notability = row[4];
-      const desc = row[5] || "";
+      const desc = stripDashes(row[5] || "");
       const isIndia = row[6] === 1;
       const domain = row[7] || "other";
       const img = row[8] || "";
+
       this.byId.set(id, {
         id,
         name,
@@ -72,6 +127,7 @@ class LinkleGraphClient {
         img,
         normName: normalizeText(name),
         normCompact: normalizeText(name).replace(/[^a-z0-9]/g, ""),
+        fuzzyName: fuzzyKey(name),
         normSearch: normalizeText(`${name} ${role} ${country} ${desc}`),
       });
     }
@@ -85,9 +141,13 @@ class LinkleGraphClient {
   }
 
   search(query, excludeIds = new Set(), limit = 14) {
-    const q = normalizeText(query.trim());
-    if (q.length < 2) return [];
-    const qCompact = q.replace(/[^a-z0-9]/g, "");
+    const rawQ = normalizeText(query.trim());
+    if (rawQ.length < 2) return [];
+
+    const rawCompact = rawQ.replace(/[^a-z0-9]/g, "");
+    const aliased = INDIAN_ALIASES[rawCompact] || rawQ;
+    const qCompact = aliased.replace(/[^a-z0-9]/g, "");
+    const qFuzzy = fuzzyKey(aliased);
 
     const prefix = [];
     const wordStart = [];
@@ -98,11 +158,19 @@ class LinkleGraphClient {
       if (excludeIds.has(id)) continue;
       const ent = this.byId.get(id);
 
-      if (ent.normName.startsWith(q) || (qCompact.length >= 2 && ent.normCompact.startsWith(qCompact))) {
+      if (
+        ent.normName.startsWith(aliased) ||
+        (qCompact.length >= 2 && ent.normCompact.startsWith(qCompact)) ||
+        (qFuzzy.length >= 4 && ent.fuzzyName.startsWith(qFuzzy))
+      ) {
         prefix.push(ent);
-      } else if (ent.normName.includes(` ${q}`)) {
+      } else if (ent.normName.includes(` ${aliased}`)) {
         wordStart.push(ent);
-      } else if (ent.normSearch.includes(q) || (qCompact.length >= 3 && ent.normCompact.includes(qCompact))) {
+      } else if (
+        ent.normSearch.includes(aliased) ||
+        (qCompact.length >= 3 && ent.normCompact.includes(qCompact)) ||
+        (qFuzzy.length >= 4 && ent.fuzzyName.includes(qFuzzy))
+      ) {
         contains.push(ent);
       }
 
@@ -110,6 +178,65 @@ class LinkleGraphClient {
     }
 
     return [...prefix, ...wordStart, ...contains].slice(0, limit);
+  }
+
+  async fetchBio(entity) {
+    if (!entity) return null;
+    if (this.bioCache.has(entity.id)) {
+      return this.bioCache.get(entity.id);
+    }
+
+    const fallback = {
+      summary: entity.desc
+        ? `${entity.name} is known as ${entity.desc}.`
+        : `${entity.name} (${entity.role}, ${entity.country}).`,
+      wikiUrl: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(entity.name)}`,
+      thumbUrl: getPortraitUrl(entity, 480),
+    };
+
+    try {
+      const slug = encodeURIComponent(entity.name.replace(/ /g, "_"));
+      const resp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}?redirect=true`);
+
+      let data = resp.ok ? await resp.json() : null;
+      if (!data || data.type === "disambiguation" || !data.extract) {
+        const searchQ = encodeURIComponent(`${entity.name} ${entity.role !== "Icon" ? entity.role : ""}`.trim());
+        const sr = await fetch(
+          `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${searchQ}&srlimit=1&format=json&origin=*`
+        );
+        if (sr.ok) {
+          const srJson = await sr.json();
+          const hitTitle = srJson?.query?.search?.[0]?.title;
+          if (hitTitle) {
+            const r2 = await fetch(
+              `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hitTitle.replace(/ /g, "_"))}?redirect=true`
+            );
+            if (r2.ok) data = await r2.json();
+          }
+        }
+      }
+
+      if (data && data.extract) {
+        const cleanExtract = stripDashes(data.extract);
+        const sentences = cleanExtract.match(/[^.!?]+[.!?]+/g) || [cleanExtract];
+        let shortPara = sentences.slice(0, 3).join(" ").trim();
+        if (shortPara.length > 420) {
+          shortPara = sentences.slice(0, 2).join(" ").trim();
+        }
+        const result = {
+          summary: shortPara || fallback.summary,
+          wikiUrl: data.content_urls?.desktop?.page || fallback.wikiUrl,
+          thumbUrl: data.thumbnail?.source || fallback.thumbUrl,
+        };
+        this.bioCache.set(entity.id, result);
+        return result;
+      }
+    } catch {
+      // Offline fallback
+    }
+
+    this.bioCache.set(entity.id, fallback);
+    return fallback;
   }
 
   async getNeighbors(nodeId) {
@@ -149,9 +276,9 @@ class LinkleGraphClient {
     }
     const valid = links.find(([title]) => !tabooTitles.has(title));
     if (!valid) {
-      return { connected: true, blockedByTabooTitle: links[0][0] };
+      return { connected: true, blockedByTabooTitle: stripDashes(links[0][0]) };
     }
-    return { connected: true, title: valid[0], type: valid[1] };
+    return { connected: true, title: stripDashes(valid[0]), type: valid[1] };
   }
 
   async getSmartHint(fromId, oppositeId, tabooNodes, tabooTitles, usedIds, samplePath = []) {
@@ -179,7 +306,7 @@ class LinkleGraphClient {
       const ent = this.getEntity(candId);
       if (!ent) continue;
       if (!bestTwoHop || ent.notability > bestTwoHop.node.notability) {
-        bestTwoHop = { node: ent, bridgeTitle: validA[0], bridgeType: validA[1], directWin: false };
+        bestTwoHop = { node: ent, bridgeTitle: stripDashes(validA[0]), bridgeType: validA[1], directWin: false };
       }
     }
     if (bestTwoHop) return bestTwoHop;
@@ -210,7 +337,7 @@ class LinkleGraphClient {
       const ent = this.getEntity(candId);
       if (!ent) continue;
       if (!bestHub || ent.notability > bestHub.node.notability) {
-        bestHub = { node: ent, bridgeTitle: valid[0], bridgeType: valid[1], directWin: false };
+        bestHub = { node: ent, bridgeTitle: stripDashes(valid[0]), bridgeType: valid[1], directWin: false };
       }
     }
     return bestHub;
