@@ -1,15 +1,13 @@
 """
-Linkle All-India Smart Daily & Niche Grandmaster Knowledge Graph Compiler
-Key fixes & smart curation:
-  1. Fixes British-Raj birthplace bug: British/foreign figures born in Darjeeling/Shimla/Calcutta
-     (e.g. Vivien Leigh, George Orwell, Julie Christie) are NO LONGER misclassified as Indian!
-  2. Smart All-India Daily Curation: Daily puzzles ONLY pick icons recognized across India
-     (driven by pipeline/daily_fame_config.json + 12-month India Wikipedia Top-1000 Pageviews).
-     ~80% Indian Icon <-> Indian Icon, ~20% Indian Icon <-> India-Famous Global Legend.
-     NEVER pairs two obscure or two foreign names on Daily!
-  3. Niche & Deep-Cut Grandmaster Tab: Excludes the easy Daily roster so Grandmaster stays
-     a true challenge for regional cinema, indie music, and history buffs.
-  4. All ~34,000 icons remain searchable and valid as bridge nodes in EVERY mode.
+Linkle All-India Smart Daily & Niche Grandmaster Knowledge Graph Compiler (v6)
+Key upgrades:
+  1. Smart Role Derivation: Never assigns random minor occupations like "Narendra Modi - Writer"!
+     Derives clean primary roles from Wikidata descriptions + priority-ranked occupations.
+  2. Broadened All-India Deep Pull: Includes Indian politicians, sports executives (Jay Shah),
+     entrepreneurs (Nithin Kamath, Deepinder Goyal, Kunal Shah), scientists, cricketers,
+     actors, directors, singers, rappers & YouTubers.
+  3. Fixes British-Raj birthplace bug (Vivien Leigh, George Orwell etc. stay in Global pool).
+  4. Household-name Daily tab (daily_fame_config.json + 12-month India Pageviews) vs Niche Grandmaster.
 """
 
 import argparse
@@ -32,7 +30,7 @@ ENDPOINTS = [
 
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 PAGEVIEWS_BASE = "https://wikimedia.org/api/rest_v1/metrics/pageviews"
-USER_AGENT = "LinkleIndiaGraphBuilder/5.0 (+https://github.com/KevinJ5665/linkle)"
+USER_AGENT = "LinkleIndiaGraphBuilder/6.0 (+https://github.com/KevinJ5665/linkle)"
 
 OUT_DIR = Path("public/data")
 ENCOUNTERS_PATH = Path("pipeline/encounters.json")
@@ -42,19 +40,101 @@ OVERRIDES_PATH = Path("pipeline/manual_overrides.json")
 SHARD_COUNT = 256
 MAX_WORK_DEGREE = 55
 MAX_EVENT_DEGREE = 45
-MAX_ENTITIES = 34000
+MAX_ENTITIES = 35000
 VALID_IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp")
 
 EN_DASH = chr(0x2013)
 EM_DASH = chr(0x2014)
 
-# Foreign nationality words used to prevent British-Raj colonial actors/writers (like Vivien Leigh)
-# from being mistakenly tagged as Indian just because they were born in Darjeeling/Calcutta.
 COLONIAL_NON_INDIAN_HINTS = (
     "british", "english", "scottish", "welsh", "irish", "american",
     "australian", "french", "german", "canadian", "colonial administrator",
     "viceroy", "governor-general",
 )
+
+# Priority-ordered role matcher applied to description FIRST, then all P106 occupations.
+# Guarantees Narendra Modi -> "Prime Minister", Amit Shah -> "Politician", Jay Shah -> "Sports Executive"!
+ROLE_PRIORITY_RULES = [
+    ("prime minister", "Prime Minister"),
+    ("president of india", "President"),
+    ("president of the united states", "President"),
+    ("chief minister", "Chief Minister"),
+    ("freedom fighter", "Freedom Fighter"),
+    ("independence activist", "Freedom Fighter"),
+    ("anti-colonial", "Freedom Fighter"),
+    ("revolutionary", "Freedom Fighter"),
+    ("union minister", "Politician"),
+    ("home minister", "Politician"),
+    ("defence minister", "Politician"),
+    ("finance minister", "Politician"),
+    ("external affairs", "Politician"),
+    ("politician", "Politician"),
+    ("statesman", "Politician"),
+    ("cricket administrator", "Sports Executive"),
+    ("sports administrator", "Sports Executive"),
+    ("sports executive", "Sports Executive"),
+    ("cricketer", "Cricketer"),
+    ("footballer", "Footballer"),
+    ("soccer player", "Footballer"),
+    ("chess grandmaster", "Chess Grandmaster"),
+    ("chess player", "Chess Player"),
+    ("badminton", "Badminton Player"),
+    ("tennis player", "Tennis Player"),
+    ("boxer", "Boxer"),
+    ("wrestler", "Wrestler"),
+    ("javelin", "Athlete"),
+    ("sprinter", "Athlete"),
+    ("athlete", "Athlete"),
+    ("olympian", "Athlete"),
+    ("rapper", "Rapper"),
+    ("playback singer", "Playback Singer"),
+    ("singer-songwriter", "Singer"),
+    ("singer", "Singer"),
+    ("music director", "Composer"),
+    ("film score composer", "Composer"),
+    ("composer", "Composer"),
+    ("musician", "Musician"),
+    ("sitar", "Musician"),
+    ("tabla", "Musician"),
+    ("shehnai", "Musician"),
+    ("musical group", "Band"),
+    ("rock band", "Band"),
+    ("boy band", "Band"),
+    ("film director", "Film Director"),
+    ("filmmaker", "Film Director"),
+    ("film producer", "Film Producer"),
+    ("actress", "Actress"),
+    ("actor", "Actor"),
+    ("stand-up comedian", "Comedian"),
+    ("comedian", "Comedian"),
+    ("youtuber", "YouTuber"),
+    ("podcaster", "Podcaster"),
+    ("astronaut", "Astronaut"),
+    ("cosmonaut", "Astronaut"),
+    ("physicist", "Physicist"),
+    ("mathematician", "Mathematician"),
+    ("aerospace scientist", "Scientist"),
+    ("scientist", "Scientist"),
+    ("industrialist", "Industrialist"),
+    ("entrepreneur", "Entrepreneur"),
+    ("businessperson", "Entrepreneur"),
+    ("businessman", "Entrepreneur"),
+    ("businesswoman", "Entrepreneur"),
+    ("billionaire", "Entrepreneur"),
+    ("investor", "Investor"),
+    ("chief executive", "Tech Executive"),
+    ("ceo", "Tech Executive"),
+    ("spiritual", "Spiritual Leader"),
+    ("monk", "Spiritual Leader"),
+    ("philosopher", "Philosopher"),
+    ("painter", "Painter"),
+    ("poet", "Poet"),
+    ("journalist", "Journalist"),
+    ("novelist", "Author"),
+    ("playwright", "Author"),
+    ("author", "Author"),
+    ("writer", "Author"),
+]
 
 TYPE_PRIORITY = {
     "meeting": 100,
@@ -71,8 +151,8 @@ TYPE_PRIORITY = {
 }
 
 DOMAIN_KEYWORDS = [
-    ("history", ["politician", "independence", "activist", "freedom", "revolutionary", "prime minister", "president", "monarch", "king", "queen", "emperor", "maharaja", "philosopher", "reformer", "lawyer", "statesman", "general", "officer", "social"]),
-    ("sports", ["cricketer", "athlete", "player", "boxer", "wrestler", "badminton", "tennis", "chess", "footballer", "olympic", "swimmer", "shooter", "sprinter", "coach"]),
+    ("history", ["prime minister", "president", "chief minister", "politician", "independence", "activist", "freedom", "revolutionary", "monarch", "king", "queen", "emperor", "maharaja", "philosopher", "reformer", "statesman", "general", "spiritual"]),
+    ("sports", ["cricketer", "sports executive", "athlete", "player", "boxer", "wrestler", "badminton", "tennis", "chess", "footballer", "olympic", "swimmer", "shooter", "sprinter", "coach", "bcci", "icc"]),
     ("science", ["scientist", "physicist", "mathematician", "chemist", "engineer", "astronomer", "astronaut", "biologist", "inventor", "economist", "doctor"]),
     ("business", ["businessperson", "entrepreneur", "industrialist", "executive", "billionaire", "investor", "philanthropist", "founder", "banker"]),
     ("music", ["singer", "musician", "composer", "rapper", "songwriter", "band", "sitar", "tabla", "shehnai", "conductor", "pianist", "guitarist", "dj", "playback", "hip hop"]),
@@ -92,6 +172,28 @@ def norm_key(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", base.lower())
 
 
+def derive_best_role(desc: str, roles_blob: str = "") -> str:
+    """
+    Deterministic primary role picker: checks curated human English description first,
+    then checks priority-ranked P106 occupations so 'Writer' NEVER overrides 'Prime Minister' or 'Actor'!
+    """
+    d = (desc or "").lower()
+    for kw, label in ROLE_PRIORITY_RULES:
+        if kw in d:
+            return label
+
+    occ = (roles_blob or "").lower()
+    for kw, label in ROLE_PRIORITY_RULES:
+        if kw in occ:
+            return label
+
+    if roles_blob:
+        first = clean_dashes(roles_blob.split("|")[0]).strip()
+        if first:
+            return first.title()[:32]
+    return "Notable Icon"
+
+
 def classify_domain(role: str, desc: str) -> str:
     blob = f"{role} {desc}".lower()
     for domain, kws in DOMAIN_KEYWORDS:
@@ -101,7 +203,6 @@ def classify_domain(role: str, desc: str) -> str:
 
 
 def is_colonial_foreigner(country: str, desc: str) -> bool:
-    """Detect British/foreign figures born in British India (e.g. Vivien Leigh, George Orwell)."""
     c = (country or "").lower()
     d = (desc or "").lower()
     if "india" in c or "indian" in d:
@@ -154,18 +255,12 @@ def qid(uri: str) -> str:
 
 
 def fetch_india_annual_fame() -> dict[str, int]:
-    """
-    Samples English Wikipedia Top-1000 pages viewed IN INDIA across the entire past 12 months
-    (2 days per month = 24 snapshots across IPL, Bollywood, Independence Day, Elections, etc.)
-    so evergreen Indian household figures rise cleanly to the top!
-    """
     print("0/7 Sampling 12 months of India Wikipedia Top-1000 pageviews...")
     fame = defaultdict(int)
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
     now = datetime.now(timezone.utc)
 
-    # Sample 24 dates spread across the past year (every 15 days)
     ok_days = 0
     for step in range(1, 25):
         dt = now - timedelta(days=step * 15)
@@ -197,8 +292,9 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool, check
     for r in rows:
         item_id = qid(r["item"]["value"])
         sl = int(r["sitelinks"]["value"])
-        role_raw = clean_dashes(r.get("role", {}).get("value", "Icon")).title()[:32]
         desc_raw = clean_dashes(r.get("description", {}).get("value", ""))[:78]
+        roles_blob = clean_dashes(r.get("roles", {}).get("value", ""))
+        role_best = derive_best_role(desc_raw, roles_blob)
         country_raw = clean_dashes(r.get("country", {}).get("value", "India" if mark_india else "Global"))
         img_file = extract_image_filename(r.get("image", {}).get("value", ""))
 
@@ -211,6 +307,10 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool, check
                 entities[item_id]["is_india"] = 1
             if not entities[item_id]["img"] and img_file:
                 entities[item_id]["img"] = img_file
+            if not entities[item_id]["desc"] and desc_raw:
+                entities[item_id]["desc"] = desc_raw
+                entities[item_id]["role"] = derive_best_role(desc_raw, roles_blob)
+                entities[item_id]["domain"] = classify_domain(entities[item_id]["role"], desc_raw)
             continue
 
         entities[item_id] = {
@@ -218,19 +318,19 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool, check
             "sitelinks": sl,
             "notability": min(100, max(1, round(math.log2(max(sl, 1)) * 13))),
             "country": country_raw,
-            "role": role_raw,
+            "role": role_best,
             "desc": desc_raw,
             "is_india": effective_india,
-            "domain": classify_domain(role_raw, desc_raw),
+            "domain": classify_domain(role_best, desc_raw),
             "img": img_file,
             "curated": 0,
-            "daily_tier": "",   # "india" | "global" | ""
+            "daily_tier": "",
             "fame": 0,
         }
 
 
 def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict]:
-    print(f"1/7 Fetching All-India entities (core >= {india_sl}, pop/music/creators >= {pop_sl}) + Global (>= {global_sl})...")
+    print(f"1/7 Fetching All-India entities (core >= {india_sl}, pop/politics/business/sports >= {pop_sl}) + Global (>= {global_sl})...")
     entities = {}
 
     q_india_core = f"""
@@ -240,7 +340,7 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
     PREFIX schema: <http://schema.org/>
 
-    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (SAMPLE(?oLabel) AS ?role) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
     WHERE {{
       {{
         ?item wdt:P31 wd:Q5 .
@@ -266,6 +366,7 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
     ingest_entity_rows(entities, run_sparql(q_india_core), mark_india=True, check_colonial=True)
     print(f"    -> India core citizens & bands: {len(entities):,}")
 
+    # Deep India Entertainment, Music, DHH, Sports, Business, Politics & Creators
     q_india_pop = f"""
     PREFIX wd: <http://www.wikidata.org/entity/>
     PREFIX wdt: <http://www.wikidata.org/prop/direct/>
@@ -273,7 +374,7 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
     PREFIX schema: <http://schema.org/>
 
-    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (SAMPLE(?oLabel) AS ?role) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
     WHERE {{
       ?item wdt:P31 wd:Q5 .
       ?item wdt:P27 wd:Q668 .
@@ -281,6 +382,7 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
         wd:Q177220 wd:Q2252262 wd:Q639669 wd:Q214917 wd:Q753110
         wd:Q33999 wd:Q10800557 wd:Q2526255 wd:Q36834
         wd:Q12299841 wd:Q245068 wd:Q17125263 wd:Q131524
+        wd:Q43845 wd:Q82955 wd:Q15295720 wd:Q2066131
       }}
       ?item wdt:P106 ?occ .
       ?item wikibase:sitelinks ?sitelinks .
@@ -295,10 +397,8 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
     GROUP BY ?item ?label ?sitelinks
     """
     ingest_entity_rows(entities, run_sparql(q_india_pop), mark_india=True, check_colonial=False)
-    print(f"    -> After deep India pop/music/DHH/sports/creators: {len(entities):,}")
+    print(f"    -> After deep India pop/music/DHH/sports/business/politics: {len(entities):,}")
 
-    # Born in India: check_colonial=True ensures Vivien Leigh, George Orwell, Julie Christie etc.
-    # stay in the Global pool (playable in bridges/Grandmaster) and are NEVER tagged as Indian!
     q_india_born = f"""
     PREFIX wd: <http://www.wikidata.org/entity/>
     PREFIX wdt: <http://www.wikidata.org/prop/direct/>
@@ -306,7 +406,7 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
     PREFIX schema: <http://schema.org/>
 
-    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (SAMPLE(?oLabel) AS ?role) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
     WHERE {{
       ?item wdt:P31 wd:Q5 .
       ?item wdt:P19 ?pob .
@@ -332,7 +432,7 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
     PREFIX schema: <http://schema.org/>
 
-    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (SAMPLE(?oLabel) AS ?role) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    SELECT ?item ?label ?sitelinks (SAMPLE(?cLabel) AS ?country) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
     WHERE {{
       {{ ?item wdt:P31 wd:Q5 . }} UNION {{ ?item wdt:P31 wd:Q215380 . }}
       ?item wikibase:sitelinks ?sitelinks .
@@ -352,10 +452,6 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
 
 
 def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
-    """
-    Ensures every icon referenced in encounters.json AND daily_fame_config.json exists
-    with real Wikidata QIDs, portraits & clean Indian/Global daily tier tags.
-    """
     print("2/7 Resolving & tagging All-India Daily roster + encounters icons...")
     curated_qids = set()
 
@@ -376,7 +472,6 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
 
     all_required = daily_india_names | daily_global_names | encounter_names
 
-    # Build exact + normalized lookup index
     exact_idx = {}
     norm_idx = {}
     for q, e in sorted(entities.items(), key=lambda kv: kv[1]["sitelinks"], reverse=True):
@@ -388,7 +483,6 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
             norm_idx[nk] = q
 
     def find_existing(raw_name: str):
-        # If raw_name has a disambiguator like "Vijay (actor)", resolve via Wikidata API unless exact match
         if "(" in raw_name:
             return exact_idx.get(raw_name.lower().strip())
         ex = raw_name.lower().strip()
@@ -411,7 +505,7 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
             missing_names.append(name)
 
     if missing_names:
-        print(f"    -> Resolving {len(missing_names)} icons via Wikidata API (disambiguated/modern/diaspora)...")
+        print(f"    -> Resolving {len(missing_names)} icons via Wikidata API...")
         session = requests.Session()
         session.headers.update({"User-Agent": USER_AGENT})
         resolved_cnt = 0
@@ -473,22 +567,10 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
                         val = claims["P18"][0].get("mainsnak", {}).get("datavalue", {}).get("value", "")
                         img_file = extract_image_filename(val)
 
-                    role = "Icon"
-                    for kw, rlabel in [
-                        ("rapper", "Rapper"), ("singer", "Singer"), ("musician", "Musician"),
-                        ("youtuber", "YouTuber"), ("comedian", "Comedian"), ("podcaster", "Podcaster"),
-                        ("entrepreneur", "Entrepreneur"), ("cricketer", "Cricketer"),
-                        ("footballer", "Footballer"), ("actor", "Actor"), ("actress", "Actress"),
-                        ("director", "Director"), ("composer", "Composer"),
-                        ("politician", "Politician"), ("scientist", "Scientist"),
-                    ]:
-                        if kw in desc.lower():
-                            role = rlabel
-                            break
-
+                    role = derive_best_role(desc)
                     is_in = 1 if (
                         raw_name in daily_india_names
-                        or any(w in desc.lower() for w in ["indian", "india", "punjabi", "hindi", "tamil", "telugu", "malayalam", "bollywood", "mumbai", "delhi"])
+                        or any(w in desc.lower() for w in ["indian", "india", "punjabi", "hindi", "tamil", "telugu", "malayalam", "bollywood", "mumbai", "delhi", "bcci"])
                     ) else 0
                     tier = "india" if raw_name in daily_india_names else ("global" if raw_name in daily_global_names else "")
 
@@ -738,7 +820,7 @@ def fetch_direct_personal_links(valid_qids: set[str], pop_sl: int) -> list[tuple
           ?a {prop} ?b .
           ?a wikibase:sitelinks ?s1 .
           ?b wikibase:sitelinks ?s2 .
-          FILTER(?s1 >= {max(pop_sl, 3)} && ?s2 >= {max(pop_sl, 3)})
+          FILTER(?s1 >= {max(pop_sl, 2)} && ?s2 >= {max(pop_sl, 2)})
         }}
         """
         count = 0
@@ -878,7 +960,6 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
 
     for idx, q in enumerate(active_qids):
         e = entities[q]
-        # Format: [id, name, role, country, notability, desc, isIndia, domain, imgFile, isCurated]
         compact_entities.append([
             idx, e["name"], e["role"], e["country"], e["notability"],
             e["desc"], e["is_india"], e["domain"], e["img"], e["curated"]
@@ -938,17 +1019,6 @@ def bfs_shortest(adj: dict, start: int, target: int, banned_nodes=None, banned_t
 
 
 def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: str, used_pairs: set, daily_ids: set):
-    """
-    Daily: STRICTLY icons that people across India actually know!
-      - India Pool: Verified daily_fame_config.json India icons + top year-round India Wikipedia
-        pageviews (excluding colonial foreigners!).
-      - Global Pool: STRICTLY India-famous global megastars from daily_fame_config.json (Ronaldo,
-        Messi, Taylor Swift, Elon Musk, Albert Einstein, RDJ, Nolan, Michael Jackson, etc.).
-      - Always ~80% India <-> India and ~20% India <-> Mega Global Icon. NEVER foreign <-> foreign!
-      - Strictly Par 3 or Par 4!
-    Grandmaster: Niche & deep-cut icons explicitly EXCLUDING the Daily A-list (Par 3 to Par 5).
-    Endless: Broad mix of recognizable + mid-tier icons across the archive.
-    """
     if tier == "daily":
         india_pool = [
             e[0] for e in entities
@@ -965,7 +1035,7 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
             and len(adj[e[0]]) >= 3
         ]
         max_par = 4
-        seed = 202651
+        seed = 202661
     elif tier == "grandmaster":
         india_pool = [
             e[0] for e in entities
@@ -984,7 +1054,7 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
             and len(adj[e[0]]) >= 6
         ]
         max_par = 5
-        seed = 202652
+        seed = 202662
     else:
         india_pool = [
             e[0] for e in entities
@@ -995,7 +1065,7 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
             if e[6] == 0 and len(adj[e[0]]) >= 6 and (extra[e[0]]["daily_tier"] == "global" or extra[e[0]]["fame"] >= 20)
         ]
         max_par = 5
-        seed = 202653
+        seed = 202663
 
     print(f"    [{tier}] Candidate pools: {len(india_pool):,} India | {len(global_pool):,} Global")
 
@@ -1008,7 +1078,6 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
     rng = random.Random(seed)
     attempts = 0
     max_attempts = count * 120
-
     recent_used = deque(maxlen=24)
 
     while len(puzzles) < count and attempts < max_attempts:
@@ -1021,14 +1090,12 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
             b = rng.choice(global_pool)
             if a == b:
                 continue
-            # Randomly swap Start/Target order so Global icon appears on either side
             if rng.random() < 0.5:
                 a, b = b, a
 
         if tier == "daily" and (a in recent_used or b in recent_used):
             continue
 
-        # Strongly prefer cross-domain matchups (e.g. Cricketer -> Actor, Freedom Fighter -> Rapper)
         if entities[a][7] == entities[b][7] and rng.random() < 0.82:
             continue
 
@@ -1040,7 +1107,6 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
         if not base or len(base) - 1 < 3:
             continue
 
-        # Smart Taboo Hub: ban the highest-degree intermediate hub on the first shortest path
         taboo_node = max(base[1:-1], key=lambda n: len(adj[n]))
         alt = bfs_shortest(adj, a, b, banned_nodes={taboo_node}, max_depth=max_par)
         if not alt or not (3 <= len(alt) - 1 <= max_par):
@@ -1116,17 +1182,17 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
     portrait_count = sum(1 for e in entities if e[8])
 
     daily_preview = [
-        f"#{p['id']}: {entities[p['start']][1]} -> {entities[p['target']][1]} (Par {p['par']})"
+        f"#{p['id']}: {entities[p['start']][1]} ({entities[p['start']][2]}) -> {entities[p['target']][1]} ({entities[p['target']][2]}) [Par {p['par']}]"
         for p in daily[:15]
     ]
     gm_preview = [
-        f"#{p['id']}: {entities[p['start']][1]} -> {entities[p['target']][1]} (Par {p['par']})"
+        f"#{p['id']}: {entities[p['start']][1]} -> {entities[p['target']][1]} [Par {p['par']}]"
         for p in grandmaster[:8]
     ]
 
     meta = {
         "buildId": build_id,
-        "edition": "All-India Household Daily & Niche Grandmaster",
+        "edition": "All-India Realtime Hybrid Engine",
         "builtAt": now_utc.isoformat(),
         "entityCount": len(entities),
         "indiaEntityCount": india_count,
@@ -1150,7 +1216,7 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build Linkle All-India Household Daily & Niche Grandmaster shards.")
+    parser = argparse.ArgumentParser(description="Build Linkle All-India Realtime Hybrid shards.")
     parser.add_argument("--lite", action="store_true", help="Fast smaller build for quick testing")
     args = parser.parse_args()
 

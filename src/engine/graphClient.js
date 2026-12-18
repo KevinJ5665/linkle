@@ -37,6 +37,9 @@ const INDIAN_ALIASES = {
   beerbiceps: "ranveer allahbadia",
   ntr: "n t rama rao jr",
   jrntr: "n t rama rao jr",
+  modi: "narendra modi",
+  namo: "narendra modi",
+  motabhai: "amit shah",
 };
 
 export function stripDashes(str = "") {
@@ -69,20 +72,22 @@ class LinkleGraphClient {
   constructor() {
     this.entities = [];
     this.byId = new Map();
+    this.liveById = new Map();
     this.shardCache = new Map();
     this.pendingShards = new Map();
+    this.liveEdgeCache = new Map();
+    this.liveSearchCache = new Map();
     this.bioCache = new Map();
     this.puzzles = null;
     this.meta = null;
     this.buildId = "v1";
-    this.clockOffsetMs = 0; // Server UTC clock minus client local clock
+    this.clockOffsetMs = 0;
     this.ready = false;
   }
 
   async init() {
     if (this.ready) return this.meta;
 
-    // 1. Always fetch meta.json fresh (tiny ~600B) AND sync global server UTC clock via /api/today
     const [metaRes, todayRes] = await Promise.all([
       fetch("/data/meta.json", { cache: "no-store" }).catch(() => null),
       fetch("/api/today", { cache: "no-store" }).catch(() => null),
@@ -94,7 +99,6 @@ class LinkleGraphClient {
       if (mType.includes("application/json")) {
         metaData = await metaRes.json();
       }
-      // Fallback server clock from HTTP Date header if /api/today isn't available locally
       const hdrDate = metaRes.headers.get("date");
       if (hdrDate) {
         const parsed = Date.parse(hdrDate);
@@ -117,7 +121,6 @@ class LinkleGraphClient {
     this.buildId = metaData?.buildId || metaData?.builtAt || "v1";
     const vQuery = `?v=${encodeURIComponent(this.buildId)}`;
 
-    // 2. Fetch version-pinned entities + puzzles so EVERY user worldwide gets the EXACT same graph build
     const [entRes, puzRes] = await Promise.all([
       fetch(`/data/entities.min.json${vQuery}`),
       fetch(`/data/puzzles.json${vQuery}`),
@@ -161,6 +164,7 @@ class LinkleGraphClient {
         isIndia,
         domain,
         img,
+        isLive: false,
         normName: normalizeText(name),
         normCompact: normalizeText(name).replace(/[^a-z0-9]/g, ""),
         fuzzyName: fuzzyKey(name),
@@ -170,6 +174,38 @@ class LinkleGraphClient {
 
     this.ready = true;
     return this.meta;
+  }
+
+  isLiveId(id) {
+    return typeof id === "string" && id.startsWith("live:");
+  }
+
+  registerLiveEntity(ent) {
+    if (!ent || !ent.id) return ent;
+    const normalized = {
+      ...ent,
+      name: stripDashes(ent.name),
+      role: stripDashes(ent.role || "Notable Figure"),
+      country: stripDashes(ent.country || "Global"),
+      desc: stripDashes(ent.desc || ""),
+      isLive: true,
+    };
+    this.liveById.set(normalized.id, normalized);
+    return normalized;
+  }
+
+  restoreLiveEntities(mapObj = {}) {
+    if (!mapObj || typeof mapObj !== "object") return;
+    for (const ent of Object.values(mapObj)) {
+      if (ent && ent.id) this.registerLiveEntity(ent);
+    }
+  }
+
+  getEntity(id) {
+    if (this.isLiveId(id)) {
+      return this.liveById.get(id) || null;
+    }
+    return this.byId.get(Number(id)) || null;
   }
 
   getServerNowMs() {
@@ -201,11 +237,8 @@ class LinkleGraphClient {
     return `${h}:${m}:${s}`;
   }
 
-  getEntity(id) {
-    return this.byId.get(Number(id)) || null;
-  }
-
-  search(query, excludeIds = new Set(), limit = 14) {
+  // Instant <5ms static search across 35,000+ indexed icons
+  search(query, excludeIds = new Set(), limit = 12) {
     const rawQ = normalizeText(query.trim());
     if (rawQ.length < 2) return [];
 
@@ -245,6 +278,35 @@ class LinkleGraphClient {
     return [...prefix, ...wordStart, ...contains].slice(0, limit);
   }
 
+  // Realtime live Wikidata/Wikipedia person search fallback when local index misses someone
+  async searchLive(query, existingNames = new Set(), excludeIds = new Set()) {
+    const cleanQ = query.trim();
+    if (cleanQ.length < 3) return [];
+    const cacheKey = cleanQ.toLowerCase();
+
+    let liveList = this.liveSearchCache.get(cacheKey);
+    if (!liveList) {
+      try {
+        const resp = await fetch(`/api/search-person?q=${encodeURIComponent(cleanQ)}`);
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        liveList = Array.isArray(data.results) ? data.results : [];
+        this.liveSearchCache.set(cacheKey, liveList);
+      } catch {
+        return [];
+      }
+    }
+
+    const filtered = [];
+    for (const item of liveList) {
+      if (excludeIds.has(item.id)) continue;
+      const norm = normalizeText(item.name);
+      if (existingNames.has(norm)) continue;
+      filtered.push(this.registerLiveEntity(item));
+    }
+    return filtered;
+  }
+
   async fetchBio(entity) {
     if (!entity) return null;
     if (this.bioCache.has(entity.id)) {
@@ -265,7 +327,7 @@ class LinkleGraphClient {
 
       let data = resp.ok ? await resp.json() : null;
       if (!data || data.type === "disambiguation" || !data.extract) {
-        const searchQ = encodeURIComponent(`${entity.name} ${entity.role !== "Icon" ? entity.role : ""}`.trim());
+        const searchQ = encodeURIComponent(`${entity.name} ${entity.role !== "Notable Icon" ? entity.role : ""}`.trim());
         const sr = await fetch(
           `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${searchQ}&srlimit=1&format=json&origin=*`
         );
@@ -305,6 +367,7 @@ class LinkleGraphClient {
   }
 
   async getNeighbors(nodeId) {
+    if (this.isLiveId(nodeId)) return {};
     const id = Number(nodeId);
     const shardIdx = id % SHARD_COUNT;
 
@@ -334,7 +397,11 @@ class LinkleGraphClient {
     return this.shardCache.get(shardIdx)[String(id)] || {};
   }
 
-  async getValidBridge(nodeA, nodeB, tabooTitles = new Set()) {
+  // Fast static shard lookup (no network latency)
+  async getStaticBridge(nodeA, nodeB, tabooTitles = new Set()) {
+    if (this.isLiveId(nodeA) || this.isLiveId(nodeB)) {
+      return { connected: false };
+    }
     const neighbors = await this.getNeighbors(nodeA);
     const links = neighbors[String(nodeB)];
     if (!links || links.length === 0) {
@@ -344,11 +411,72 @@ class LinkleGraphClient {
     if (!valid) {
       return { connected: true, blockedByTabooTitle: stripDashes(links[0][0]) };
     }
-    return { connected: true, title: stripDashes(valid[0]), type: valid[1] };
+    return { connected: true, title: stripDashes(valid[0]), type: valid[1], source: "static" };
+  }
+
+  // Hybrid Verification: Checks instant static shard first; if missed, verifies LIVE via /api/verify!
+  async getValidBridge(nodeA, nodeB, tabooTitles = new Set(), allowRealtime = true) {
+    const staticRes = await this.getStaticBridge(nodeA, nodeB, tabooTitles);
+    if (staticRes.connected || !allowRealtime) {
+      return staticRes;
+    }
+
+    const entA = this.getEntity(nodeA);
+    const entB = this.getEntity(nodeB);
+    if (!entA || !entB) return { connected: false };
+
+    const pairKey = [String(nodeA), String(nodeB)].sort().join("|");
+    if (this.liveEdgeCache.has(pairKey)) {
+      return this.liveEdgeCache.get(pairKey);
+    }
+
+    try {
+      const resp = await fetch("/api/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nameA: entA.name,
+          nameB: entB.name,
+          roleA: entA.role,
+          roleB: entB.role,
+          tabooTitles: Array.from(tabooTitles),
+        }),
+      });
+      if (!resp.ok) return { connected: false };
+      const liveRes = await resp.json();
+      const cleaned = liveRes.connected
+        ? {
+            connected: true,
+            title: stripDashes(liveRes.title || ""),
+            type: liveRes.type || "meeting",
+            blockedByTabooTitle: liveRes.blockedByTabooTitle ? stripDashes(liveRes.blockedByTabooTitle) : undefined,
+            source: liveRes.source || "live",
+          }
+        : { connected: false };
+      this.liveEdgeCache.set(pairKey, cleaned);
+      return cleaned;
+    } catch {
+      return { connected: false };
+    }
   }
 
   async getSmartHint(fromId, oppositeId, tabooNodes, tabooTitles, usedIds, samplePath = []) {
-    const direct = await this.getValidBridge(fromId, oppositeId, tabooTitles);
+    // Only use instant static graph for hints
+    if (this.isLiveId(fromId) || this.isLiveId(oppositeId)) {
+      // Suggest jumping onto the opposite static frontier or sample path
+      const fallbackId = samplePath.find((id) => !usedIds.has(id) && !tabooNodes.has(id));
+      if (fallbackId !== undefined) {
+        return {
+          node: this.getEntity(fallbackId),
+          bridgeTitle: "Try switching ends or connecting toward this key figure",
+          bridgeType: "meeting",
+          directWin: false,
+        };
+      }
+      return null;
+    }
+
+    const direct = await this.getStaticBridge(fromId, oppositeId, tabooTitles);
     if (direct.connected && !direct.blockedByTabooTitle) {
       return {
         node: this.getEntity(oppositeId),
@@ -382,7 +510,7 @@ class LinkleGraphClient {
       const dir = samplePath[0] === fromId || idx < samplePath.indexOf(oppositeId) ? 1 : -1;
       const nextOnPath = samplePath[idx + dir];
       if (nextOnPath !== undefined && !usedIds.has(nextOnPath) && !tabooNodes.has(nextOnPath)) {
-        const link = await this.getValidBridge(fromId, nextOnPath, tabooTitles);
+        const link = await this.getStaticBridge(fromId, nextOnPath, tabooTitles);
         if (link.connected && !link.blockedByTabooTitle) {
           return {
             node: this.getEntity(nextOnPath),
@@ -460,7 +588,7 @@ class LinkleGraphClient {
       const ent = this.getEntity(samplePath[i]);
       let edge = null;
       if (i < samplePath.length - 1) {
-        const res = await this.getValidBridge(samplePath[i], samplePath[i + 1]);
+        const res = await this.getStaticBridge(samplePath[i], samplePath[i + 1]);
         if (res.connected) edge = { title: res.title, type: res.type };
       }
       resolved.push({ entity: ent, edgeToNext: edge });

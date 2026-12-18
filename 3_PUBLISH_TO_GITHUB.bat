@@ -55,7 +55,7 @@ git remote add origin "%REPO_URL%"
 echo.
 echo Saving your local changes...
 git add .
-git commit -m "Indianise Daily puzzles with household names + fix colonial birthplace bug"
+git commit -m "Upgrade Linkle v6: Realtime Wikipedia/Wikidata Verification + Live Search + Smart Roles"
 
 echo.
 echo Syncing with latest cloud build before pushing...

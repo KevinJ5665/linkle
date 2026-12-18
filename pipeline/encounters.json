@@ -1740,6 +1740,234 @@
       "p2": "Farhan Akhtar",
       "title": "Bhaag Milkha Bhaag (2013) biopic collaboration",
       "type": "biopic"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Amit Shah",
+      "title": "Longtime political partners; PM and Union Home Minister of India",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Yogi Adityanath",
+      "title": "BJP national leadership and Uttar Pradesh governance",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "S. Jaishankar",
+      "title": "Union Cabinet; Prime Minister and External Affairs Minister",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Nitin Gadkari",
+      "title": "Union Cabinet; Prime Minister and Road Transport Minister",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Rajnath Singh",
+      "title": "Union Cabinet; Prime Minister and Defence Minister",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Nirmala Sitharaman",
+      "title": "Union Cabinet; Prime Minister and Finance Minister",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "L. K. Advani",
+      "title": "BJP leadership and political mentorship",
+      "type": "mentor"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Atal Bihari Vajpayee",
+      "title": "BJP leadership; Vajpayee backed Modi as Gujarat CM (2001)",
+      "type": "mentor"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Rahul Gandhi",
+      "title": "Parliamentary political rivals; PM and Leader of Opposition",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Arvind Kejriwal",
+      "title": "2014 Varanasi Lok Sabha contest and national political rivals",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Mamata Banerjee",
+      "title": "Indian national and West Bengal political contemporaries",
+      "type": "history"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Gautam Adani",
+      "title": "Vibrant Gujarat summits and Indian infrastructure dialogues",
+      "type": "meeting"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Mukesh Ambani",
+      "title": "Vibrant Gujarat summits and Digital India events",
+      "type": "meeting"
+    },
+    {
+      "p1": "Narendra Modi",
+      "p2": "Ratan Tata",
+      "title": "Tata Nano Sanand plant (2008) and industrial dialogues",
+      "type": "meeting"
+    },
+    {
+      "p1": "Amit Shah",
+      "p2": "Jay Shah",
+      "title": "Father and son",
+      "type": "family"
+    },
+    {
+      "p1": "Amit Shah",
+      "p2": "Yogi Adityanath",
+      "title": "BJP national and Uttar Pradesh political leadership",
+      "type": "history"
+    },
+    {
+      "p1": "Amit Shah",
+      "p2": "S. Jaishankar",
+      "title": "Union Cabinet colleagues (2019-present)",
+      "type": "history"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Sourav Ganguly",
+      "title": "BCCI President and Secretary leadership duo (2019-2022)",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Rohit Sharma",
+      "title": "BCCI Secretary and India captain; 2024 T20 World Cup triumph",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Virat Kohli",
+      "title": "BCCI and Indian cricket team leadership; 2024 T20 World Cup",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "MS Dhoni",
+      "title": "BCCI and IPL cricket governance and ceremonies",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Gautam Gambhir",
+      "title": "BCCI appointed Gambhir as India Head Coach (2024)",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Rahul Dravid",
+      "title": "BCCI and India Head Coach partnership (2021-2024)",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Hardik Pandya",
+      "title": "2024 T20 World Cup and Gujarat cricket leadership",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Sachin Tendulkar",
+      "title": "BCCI and ICC cricket ceremonies and World Cup events",
+      "type": "sports"
+    },
+    {
+      "p1": "Jay Shah",
+      "p2": "Narendra Modi",
+      "title": "2023 ODI World Cup and Ahmedabad stadium ceremonies",
+      "type": "meeting"
+    },
+    {
+      "p1": "Nikhil Kamath",
+      "p2": "Nithin Kamath",
+      "title": "Brothers and co-founders of Zerodha (2010)",
+      "type": "family"
+    },
+    {
+      "p1": "Nikhil Kamath",
+      "p2": "Kunal Shah",
+      "title": "Bengaluru startup founders and 'WTF is' podcast conversations",
+      "type": "meeting"
+    },
+    {
+      "p1": "Nikhil Kamath",
+      "p2": "Deepinder Goyal",
+      "title": "Indian startup founders and podcast dialogues",
+      "type": "meeting"
+    },
+    {
+      "p1": "Deepinder Goyal",
+      "p2": "Aman Gupta",
+      "title": "Shark Tank India Season 3 co-judges (2024)",
+      "type": "screen"
+    },
+    {
+      "p1": "Deepinder Goyal",
+      "p2": "Peyush Bansal",
+      "title": "Shark Tank India Season 3 co-judges (2024)",
+      "type": "screen"
+    },
+    {
+      "p1": "Deepinder Goyal",
+      "p2": "Kapil Sharma",
+      "title": "2024 The Great Indian Kapil Show startup founders episode",
+      "type": "meeting"
+    },
+    {
+      "p1": "Narayana Murthy",
+      "p2": "Sudha Murty",
+      "title": "Married; Infosys and philanthropy pioneers",
+      "type": "family"
+    },
+    {
+      "p1": "Narayana Murthy",
+      "p2": "Kapil Sharma",
+      "title": "2024 The Great Indian Kapil Show episode with Sudha Murty",
+      "type": "meeting"
+    },
+    {
+      "p1": "Rohit Shetty",
+      "p2": "Shah Rukh Khan",
+      "title": "Chennai Express (2013) and Dilwale (2015) director-star duo",
+      "type": "screen"
+    },
+    {
+      "p1": "Rohit Shetty",
+      "p2": "Ajay Devgn",
+      "title": "Golmaal and Singham blockbuster franchises",
+      "type": "screen"
+    },
+    {
+      "p1": "Rohit Shetty",
+      "p2": "Ranveer Singh",
+      "title": "Simmba (2018) and Singham Again (2024)",
+      "type": "screen"
+    },
+    {
+      "p1": "Rohit Shetty",
+      "p2": "Akshay Kumar",
+      "title": "Sooryavanshi (2021) Cop Universe collaboration",
+      "type": "screen"
     }
   ]
 }

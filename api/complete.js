@@ -28,7 +28,6 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Invalid completion payload" });
     }
 
-    // Graceful fallback if Upstash Redis has not been connected yet
     if (!redis) {
       return res.status(200).json({
         mode: "local",
@@ -39,7 +38,6 @@ export default async function handler(req, res) {
       });
     }
 
-    // Basic anti-spam rate limit: max 30 completions per IP per hour
     const ip = String(req.headers["x-forwarded-for"] || "anon")
       .split(",")[0]
       .trim();
@@ -51,8 +49,8 @@ export default async function handler(req, res) {
     }
 
     const cleanNodes = bridgeNodeIds
-      .map((n) => Number(n))
-      .filter((n) => Number.isInteger(n) && n >= 0 && n < 500000);
+      .map((n) => String(n))
+      .filter((s) => /^(\d{1,6}|live:Q\d{1,12})$/.test(s));
 
     const totalKey = `p:${puzzleKey}:total`;
     const nodesKey = `p:${puzzleKey}:nodes`;
@@ -61,7 +59,7 @@ export default async function handler(req, res) {
     const pipe = redis.pipeline();
     pipe.incr(totalKey);
     for (const nodeId of cleanNodes) {
-      pipe.hincrby(nodesKey, String(nodeId), 1);
+      pipe.hincrby(nodesKey, nodeId, 1);
     }
 
     const timeBucket = Math.round(elapsedMs / 100) * 100;
@@ -71,7 +69,6 @@ export default async function handler(req, res) {
     pipe.zcard(speedKey);
     pipe.hgetall(nodesKey);
 
-    // Expire puzzle stats after 45 days so free 250MB Redis stays lean forever
     const ttlSeconds = 45 * 86400;
     pipe.expire(totalKey, ttlSeconds);
     pipe.expire(nodesKey, ttlSeconds);
@@ -84,7 +81,7 @@ export default async function handler(req, res) {
     const nodeCounts = results[cleanNodes.length + 4] || {};
 
     const nodeBreakdown = cleanNodes.map((id) => {
-      const count = Number(nodeCounts[String(id)] || 1);
+      const count = Number(nodeCounts[id] || 1);
       return { id, pct: Math.max(1, Math.min(100, Math.round((count / totalPlays) * 100))) };
     });
 

@@ -19,6 +19,7 @@ import {
   Info,
   Landmark,
   Lightbulb,
+  Loader2,
   Lock,
   Music,
   Play,
@@ -124,6 +125,17 @@ function formatTime(ms) {
   return `${mins}:${secs}.${tenths}`;
 }
 
+function collectLiveEntities(leftChain, rightChain) {
+  const map = {};
+  for (const item of [...leftChain, ...rightChain]) {
+    if (graphClient.isLiveId(item.id)) {
+      const ent = graphClient.getEntity(item.id);
+      if (ent) map[item.id] = ent;
+    }
+  }
+  return map;
+}
+
 export default function App() {
   const [bootState, setBootState] = useState("loading");
   const [meta, setMeta] = useState(null);
@@ -142,6 +154,8 @@ export default function App() {
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
+  const [liveSearching, setLiveSearching] = useState(false);
+  const [verifyingName, setVerifyingName] = useState(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [feedback, setFeedback] = useState(null);
   const [shake, setShake] = useState(false);
@@ -194,10 +208,10 @@ export default function App() {
     setOptimalPath([]);
     setCopied(false);
     setMobileDetailsOpen(false);
+    setVerifyingName(null);
 
     const isRanked = mode !== "endless";
     const rawCached = isRanked ? getPuzzleRecord(nextPuzzle.cacheKey) : null;
-    // Validate cached record matches current start/target so rebuilds never mix IDs
     const cached =
       rawCached &&
       rawCached.start === nextPuzzle.start &&
@@ -206,6 +220,9 @@ export default function App() {
         : null;
 
     if (cached) {
+      if (cached.liveEntities) {
+        graphClient.restoreLiveEntities(cached.liveEntities);
+      }
       setStatus(cached.status);
       setStartedAt(cached.startedAt);
       setElapsedMs(
@@ -266,6 +283,14 @@ export default function App() {
   }, [status, puzzle, mode, soundOn, bioEntity, showHelp]);
 
   const tabooNodeSet = useMemo(() => new Set(puzzle?.tabooNodes || []), [puzzle]);
+  const tabooNameSet = useMemo(() => {
+    const s = new Set();
+    (puzzle?.tabooNodes || []).forEach((id) => {
+      const e = graphClient.getEntity(id);
+      if (e?.name) s.add(e.name.toLowerCase());
+    });
+    return s;
+  }, [puzzle]);
   const tabooTitleSet = useMemo(() => new Set(puzzle?.tabooTitles || []), [puzzle]);
 
   const usedNodeSet = useMemo(() => {
@@ -283,15 +308,46 @@ export default function App() {
     return closingEdge ? placed + 1 : placed;
   }, [leftChain, rightChain, closingEdge]);
 
+  // Hybrid Search: Instant local search + automatic 320ms debounced live Wikidata fallback!
   useEffect(() => {
-    if (status !== "playing" || query.trim().length < 2) {
+    const trimmed = query.trim();
+    if (status !== "playing" || trimmed.length < 2) {
       setResults([]);
+      setLiveSearching(false);
       setSelectedIdx(0);
       return;
     }
-    const hits = graphClient.search(query, usedNodeSet, 12);
-    setResults(hits);
+
+    const localHits = graphClient.search(trimmed, usedNodeSet, 12);
+    setResults(localHits);
     setSelectedIdx(0);
+
+    // If local index has fewer than 5 results (e.g. searching a newer or niche figure), auto-search live!
+    if (trimmed.length >= 3 && localHits.length < 5) {
+      let cancelled = false;
+      setLiveSearching(true);
+      const timer = setTimeout(async () => {
+        const existingNames = new Set(localHits.map((e) => e.name.toLowerCase()));
+        usedNodeSet.forEach((id) => {
+          const uEnt = graphClient.getEntity(id);
+          if (uEnt?.name) existingNames.add(uEnt.name.toLowerCase());
+        });
+        const liveHits = await graphClient.searchLive(trimmed, existingNames, usedNodeSet);
+        if (!cancelled) {
+          setLiveSearching(false);
+          if (liveHits.length > 0) {
+            setResults([...localHits, ...liveHits].slice(0, 12));
+          }
+        }
+      }, 320);
+
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    } else {
+      setLiveSearching(false);
+    }
   }, [query, status, usedNodeSet]);
 
   function openBio(entity, e) {
@@ -336,6 +392,7 @@ export default function App() {
         rightChain: initialRight,
         closingEdge: null,
         hintsUsed: 0,
+        liveEntities: {},
       });
     }
 
@@ -396,6 +453,7 @@ export default function App() {
         closingEdge: bridgeEdge,
         hintsUsed,
         liveStats: apiStats,
+        liveEntities: collectLiveEntities(nextLeft, nextRight),
       },
       mode !== "endless"
     );
@@ -404,9 +462,9 @@ export default function App() {
   }
 
   async function handleSelectCandidate(entity) {
-    if (!puzzle || status !== "playing") return;
+    if (!puzzle || status !== "playing" || verifyingName) return;
 
-    if (tabooNodeSet.has(entity.id)) {
+    if (tabooNodeSet.has(entity.id) || tabooNameSet.has(entity.name.toLowerCase())) {
       flashError(`${entity.name} is Taboo for this puzzle. Route around them!`);
       return;
     }
@@ -414,10 +472,28 @@ export default function App() {
     const frontierId = activeSide === "left" ? leftFrontierId : rightFrontierId;
     const oppositeId = activeSide === "left" ? rightFrontierId : leftFrontierId;
 
-    const link = await graphClient.getValidBridge(frontierId, entity.id, tabooTitleSet);
+    if (entity.isLive) {
+      graphClient.registerLiveEntity(entity);
+    }
+
+    // 1. Instant static shard check first
+    let link = await graphClient.getStaticBridge(frontierId, entity.id, tabooTitleSet);
+
+    // 2. If not in static shard, run REALTIME live Wikipedia + Wikidata verification!
+    if (!link.connected) {
+      setVerifyingName(entity.name);
+      setQuery("");
+      setResults([]);
+      try {
+        link = await graphClient.getValidBridge(frontierId, entity.id, tabooTitleSet, true);
+      } finally {
+        setVerifyingName(null);
+      }
+    }
+
     if (!link.connected) {
       const fEnt = graphClient.getEntity(frontierId);
-      flashError(`No verified meeting, film, song, or link connects ${fEnt?.name} and ${entity.name}.`);
+      flashError(`No verified real-world link found between ${fEnt?.name} and ${entity.name}.`);
       return;
     }
     if (link.blockedByTabooTitle) {
@@ -433,7 +509,17 @@ export default function App() {
       nextRight = [...rightChain, { id: entity.id, edgeToNext: { title: link.title, type: link.type } }];
     }
 
-    const snap = await graphClient.getValidBridge(entity.id, oppositeId, tabooTitleSet);
+    // 3. Auto-snap check against opposite frontier (static first, then live if candidate is live)
+    let snap = await graphClient.getStaticBridge(entity.id, oppositeId, tabooTitleSet);
+    if (!snap.connected && (entity.isLive || graphClient.isLiveId(oppositeId))) {
+      setVerifyingName("bridge completion");
+      try {
+        snap = await graphClient.getValidBridge(entity.id, oppositeId, tabooTitleSet, true);
+      } finally {
+        setVerifyingName(null);
+      }
+    }
+
     if (snap.connected && !snap.blockedByTabooTitle) {
       setLeftChain(nextLeft);
       setRightChain(nextRight);
@@ -448,7 +534,9 @@ export default function App() {
     setResults([]);
     setFeedback({
       type: "info",
-      text: `Connected via ${link.title}`,
+      text: link.source && link.source !== "static"
+        ? `Verified live: ${link.title}`
+        : `Connected via ${link.title}`,
     });
     sfx.link(soundOn);
 
@@ -463,6 +551,7 @@ export default function App() {
         rightChain: nextRight,
         closingEdge: null,
         hintsUsed,
+        liveEntities: collectLiveEntities(nextLeft, nextRight),
       });
     }
 
@@ -476,7 +565,7 @@ export default function App() {
   }
 
   function handleUndo() {
-    if (status !== "playing") return;
+    if (status !== "playing" || verifyingName) return;
     if (activeSide === "left" && leftChain.length > 1) {
       const nextLeft = leftChain.slice(0, -1);
       setLeftChain(nextLeft);
@@ -492,6 +581,7 @@ export default function App() {
           rightChain,
           closingEdge: null,
           hintsUsed,
+          liveEntities: collectLiveEntities(nextLeft, rightChain),
         });
       }
     } else if (activeSide === "right" && rightChain.length > 1) {
@@ -509,13 +599,14 @@ export default function App() {
           rightChain: nextRight,
           closingEdge: null,
           hintsUsed,
+          liveEntities: collectLiveEntities(leftChain, nextRight),
         });
       }
     }
   }
 
   async function handleHint() {
-    if (status !== "playing" || hintsUsed >= 2 || hintLoading) return;
+    if (status !== "playing" || hintsUsed >= 2 || hintLoading || verifyingName) return;
     setHintLoading(true);
     try {
       const fromId = activeSide === "left" ? leftFrontierId : rightFrontierId;
@@ -549,6 +640,7 @@ export default function App() {
             rightChain,
             closingEdge: null,
             hintsUsed: nextHints,
+            liveEntities: collectLiveEntities(leftChain, rightChain),
           });
         }
       } else {
@@ -579,6 +671,7 @@ export default function App() {
         rightChain,
         closingEdge: null,
         hintsUsed,
+        liveEntities: collectLiveEntities(leftChain, rightChain),
       },
       mode !== "endless"
     );
@@ -639,7 +732,7 @@ export default function App() {
           <Compass className="w-6 h-6 text-[#FFFDF9]" />
         </div>
         <h1 className="font-serif-display text-2xl font-semibold text-[#26231F]">Loading Archive...</h1>
-        <p className="text-sm text-[#6C655B] mt-1.5">Syncing today's global daily challenge and portraits</p>
+        <p className="text-sm text-[#6C655B] mt-1.5">Syncing today's global daily challenge and realtime engine</p>
       </div>
     );
   }
@@ -700,12 +793,11 @@ export default function App() {
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-serif-display font-bold text-lg tracking-tight">Linkle</span>
               <span className="hidden sm:inline-block text-[11px] font-mono-tech px-2 py-0.5 rounded-full bg-[#EFEAE0] text-[#6C655B]">
-                {meta?.entityCount ? `${meta.entityCount.toLocaleString()} Icons` : "All India"}
+                {meta?.entityCount ? `${meta.entityCount.toLocaleString()}+ Live` : "Realtime"}
               </span>
             </div>
           </div>
 
-          {/* DESKTOP MODE SWITCHER */}
           <nav className="hidden lg:flex items-center bg-[#EFEAE0] p-1 rounded-xl text-xs font-semibold">
             {[
               { id: "daily", label: "Daily" },
@@ -727,7 +819,6 @@ export default function App() {
             ))}
           </nav>
 
-          {/* UTILITIES */}
           <div className="flex items-center gap-1 sm:gap-2">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFEAE0] text-xs font-mono-tech text-[#26231F]">
               <Clock className="w-3.5 h-3.5 text-[#3B6B58]" />
@@ -762,7 +853,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* MOBILE MODE SWITCHER ROW */}
         <div className="lg:hidden px-3.5 pb-2">
           <nav className="grid grid-cols-3 bg-[#EFEAE0] p-0.5 rounded-xl text-xs font-semibold">
             {[
@@ -1034,7 +1124,7 @@ export default function App() {
           </div>
 
           <p className="text-[11px] text-[#8E867A] flex items-center gap-1.5 px-1">
-            <Info className="w-3.5 h-3.5 shrink-0" /> Tip: Click any photo or info icon to read their story.
+            <Info className="w-3.5 h-3.5 shrink-0" /> Realtime Wikipedia verification is active for real-world links.
           </p>
 
           {status === "playing" && (
@@ -1116,7 +1206,7 @@ export default function App() {
                 </p>
 
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-[#524B42]">
-                  {["🤝 Meetings", "🏛️ History", "🎭 Biopics", "🏏 Sports", "🎬 Cinema", "🎵 Music & DHH", "💍 Family"].map((tag) => (
+                  {["🤝 Meetings", "🏛️ History & Politics", "🎭 Biopics", "🏏 Sports", "🎬 Cinema", "🎵 Music & DHH", "💍 Family"].map((tag) => (
                     <span key={tag} className="px-2.5 py-1 rounded-full bg-[#F6F3EC] border border-[#E3DDD1]">
                       {tag}
                     </span>
@@ -1248,8 +1338,17 @@ export default function App() {
                   ) : (
                     <div className="my-3 flex flex-col items-center gap-1">
                       <div className="h-4 sm:h-6 border-l-2 border-dashed border-[#C7BEB0]" />
-                      <div className="px-3 py-1 rounded-full bg-[#EFEAE0] text-[11px] font-semibold text-[#6C655B]">
-                        {status === "gaveup" ? "Bridge Incomplete" : "Tap any photo for bio, or link from either end"}
+                      <div className="px-3 py-1 rounded-full bg-[#EFEAE0] text-[11px] font-semibold text-[#6C655B] flex items-center gap-1.5">
+                        {verifyingName ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3B6B58]" />
+                            <span>Verifying {verifyingName} in live archives...</span>
+                          </>
+                        ) : status === "gaveup" ? (
+                          "Bridge Incomplete"
+                        ) : (
+                          "Tap any photo for bio, or link from either end"
+                        )}
                       </div>
                       <div className="h-4 sm:h-6 border-l-2 border-dashed border-[#C7BEB0]" />
                     </div>
@@ -1351,10 +1450,10 @@ export default function App() {
               {status === "playing" && (
                 <div className="shrink-0 border-t border-[#E3DDD1] bg-[#FFFDF9] px-3 sm:px-6 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] relative z-30">
                   <div className="max-w-2xl mx-auto relative">
-                    {results.length > 0 && (
+                    {(results.length > 0 || liveSearching) && (
                       <div className="absolute bottom-full left-0 right-0 mb-2 bg-[#FFFDF9] border border-[#D8D0C1] rounded-2xl shadow-xl max-h-[42dvh] sm:max-h-72 overflow-y-auto z-50 divide-y divide-[#EFEAE0]">
                         {results.map((ent, idx) => {
-                          const isTaboo = tabooNodeSet.has(ent.id);
+                          const isTaboo = tabooNodeSet.has(ent.id) || tabooNameSet.has(ent.name.toLowerCase());
                           return (
                             <div
                               key={ent.id}
@@ -1373,6 +1472,11 @@ export default function App() {
                                 <div className="min-w-0 flex-1">
                                   <div className="font-semibold text-sm text-[#26231F] flex items-center gap-1.5">
                                     <span className="truncate">{ent.name}</span>
+                                    {ent.isLive && (
+                                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#3B6B58]/12 text-[#2B5243] shrink-0">
+                                        Live
+                                      </span>
+                                    )}
                                     {isTaboo && (
                                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#B85840]/15 text-[#9A422D] shrink-0">
                                         TABOO
@@ -1409,6 +1513,13 @@ export default function App() {
                             </div>
                           );
                         })}
+
+                        {liveSearching && (
+                          <div className="px-3.5 py-2.5 text-xs text-[#6C655B] flex items-center gap-2 bg-[#F6F3EC]/60">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#3B6B58]" />
+                            <span>Searching live global archive for "{query.trim()}"...</span>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1440,10 +1551,15 @@ export default function App() {
                           : "border-[#456880]/50 focus-within:border-[#456880]"
                       } ${shake ? "animate-shake" : ""}`}
                     >
-                      <Search className="w-4 h-4 text-[#6C655B] shrink-0" />
+                      {verifyingName ? (
+                        <Loader2 className="w-4 h-4 text-[#3B6B58] animate-spin shrink-0" />
+                      ) : (
+                        <Search className="w-4 h-4 text-[#6C655B] shrink-0" />
+                      )}
                       <input
                         ref={inputRef}
                         type="text"
+                        disabled={Boolean(verifyingName)}
                         enterKeyHint="search"
                         autoComplete="off"
                         autoCorrect="off"
@@ -1461,10 +1577,14 @@ export default function App() {
                             handleSelectCandidate(results[selectedIdx]);
                           }
                         }}
-                        placeholder={`Link from ${activeFrontierEnt?.name || ""}...`}
-                        className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-[#26231F] placeholder:text-[#8E867A] focus:outline-none"
+                        placeholder={
+                          verifyingName
+                            ? `Verifying ${verifyingName}...`
+                            : `Link from ${activeFrontierEnt?.name || ""}...`
+                        }
+                        className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-[#26231F] placeholder:text-[#8E867A] focus:outline-none disabled:opacity-60"
                       />
-                      {query && (
+                      {query && !verifyingName && (
                         <button
                           type="button"
                           onClick={() => setQuery("")}
@@ -1476,8 +1596,9 @@ export default function App() {
                       )}
                       <button
                         type="button"
+                        disabled={Boolean(verifyingName)}
                         onClick={() => setActiveSide((s) => (s === "left" ? "right" : "left"))}
-                        className="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] border border-[#D8D0C1] text-[#26231F] hover:bg-[#EFEAE0] active:bg-[#E5DFD3] transition cursor-pointer touch-manipulation"
+                        className="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-[#FFFDF9] border border-[#D8D0C1] text-[#26231F] hover:bg-[#EFEAE0] active:bg-[#E5DFD3] transition cursor-pointer touch-manipulation disabled:opacity-50"
                       >
                         Switch
                       </button>
@@ -1661,28 +1782,28 @@ export default function App() {
                 <strong>Global Daily vs Grandmaster:</strong> Everyone worldwide gets the exact same <strong>Daily</strong> puzzle featuring popular icons. Switch to <strong>Grandmaster</strong> for niche deep cuts!
               </li>
               <li>
+                <strong>Realtime Verification:</strong> Beyond our 35,000+ indexed archive, Linkle checks Wikipedia and Wikidata live for real-world politics, sports, business, podcast, and family links!
+              </li>
+              <li>
                 <strong>Tap Any Person to Learn:</strong> Tap any photo, name, or info icon anywhere in the game to pop up a clear portrait and a quick bio paragraph.
               </li>
               <li>
                 <strong>What Counts as a Link?</strong>
                 <ul className="mt-1.5 space-y-1 text-xs text-[#5A5349] pl-3">
-                  <li>🤝 <strong>Meetings & Podcasts:</strong> Iconic real-life meetings, interviews, concerts and dialogues (like <em>Gandhi &amp; Charlie Chaplin</em> or <em>Tagore &amp; Einstein</em>).</li>
-                  <li>🏛️ <strong>History & Mentors:</strong> Freedom movements, treaties, co-founders, teachers and mentors.</li>
-                  <li>🎭 <strong>Biopics & Portrayals:</strong> Historical figures linked to the actors, directors and authors who portrayed them.</li>
-                  <li>🏏 <strong>Cricket & Sports:</strong> World Cup teammates, IPL icons, rivals and Olympic pairs.</li>
+                  <li>🤝 <strong>Meetings & Podcasts:</strong> Iconic real-life meetings, interviews, concerts and dialogues.</li>
+                  <li>🏛️ <strong>History, Cabinets & Mentors:</strong> Political allies, freedom movements, co-founders and mentors.</li>
+                  <li>🎭 <strong>Biopics & Portrayals:</strong> Historical figures linked to the actors and directors who portrayed them.</li>
+                  <li>🏏 <strong>Cricket & Sports:</strong> World Cup teammates, BCCI/IPL leadership, rivals and Olympic pairs.</li>
                   <li>💍 <strong>Family & Dynasties:</strong> Spouses, parents and siblings bridging worlds.</li>
-                  <li>🎵 <strong>Cinema, Music, DHH & Creators:</strong> Bollywood, South cinema, Punjabi music, Desi Hip-Hop, bands, books and YouTube/comedy icons.</li>
+                  <li>🎵 <strong>Cinema, Music, DHH & Creators:</strong> Bollywood, South cinema, Punjabi music, Desi Hip-Hop, bands and creators.</li>
                 </ul>
-              </li>
-              <li>
-                <strong>Build Either Way:</strong> Tap either active card (or <em>Switch</em>) to build from Start or Target until both ends snap together automatically.
               </li>
               <li>
                 <strong>Taboos:</strong> Red Taboo figures and works are blocked for the day. Find a clever detour!
               </li>
             </ul>
             <p className="mt-4 text-[11px] text-[#8E867A] text-center">
-              Knowledge graph, bios and portraits sourced via Wikidata and Wikimedia Commons.
+              Knowledge graph, realtime verification, bios and portraits sourced via Wikidata and Wikipedia.
             </p>
             <button
               type="button"
