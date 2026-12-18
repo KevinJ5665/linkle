@@ -1,18 +1,13 @@
 """
-Linkle All-India Deep Knowledge, History, Pop Culture & Portraits Compiler
-Builds an ultra-wide India-first graph (Freedom Fighters, History, Science, Cricket,
-Bollywood, Mollywood, Tollywood, Kollywood, Punjabi Music, Desi Hip-Hop, Indie,
-YouTube/Comedy Creators, Business + Global Legends) from CC0 Wikidata + Wikimedia.
-
-Key upgrades:
-  - Tiered India SPARQL pull down to sitelinks >= 2 for singers, rappers, actors,
-    directors, cricketers, comedians & creators (so Sidhu Moose Wala, Karan Aujla,
-    Emiway Bantai, KR$NA, Seedhe Maut, CarryMinati, Samay Raina etc. are all included).
-  - Automatic Wikidata API resolver for any figure in encounters.json missing from SPARQL
-    so 100% of curated modern Indian icons have real QIDs, portraits & links.
-  - Scrubs all en dashes and em dashes from labels, descriptions & titles.
-  - Household-name Daily pool vs deep-cut Grandmaster pool for maximum casual fun.
-  - Size cap safety to stay comfortably under Vercel's 100 MB limit.
+Linkle All-India Deep Knowledge, Popular Daily & Niche Grandmaster Compiler
+Builds an ultra-wide India-first graph from CC0 Wikidata + Wikimedia Analytics Pageviews:
+  - Daily Tab: Popular household names everyone recognizes (powered by real English Wikipedia
+    India + Global Top Pageviews + curated icons + strict fame/connectivity filters, Par 3-4).
+  - Grandmaster Tab: Niche regional cinema, indie/DHH artists, historical deep cuts & global
+    trivia experts (Par 3-5).
+  - Endless Tab: Wide archive variety.
+  - Emits a unique buildId in meta.json so every player worldwide stays 100% cache-synced on
+    the exact same Global Daily puzzle.
 """
 
 import argparse
@@ -23,7 +18,7 @@ import random
 import re
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote
 import requests
@@ -34,7 +29,8 @@ ENDPOINTS = [
 ]
 
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
-USER_AGENT = "LinkleIndiaGraphBuilder/3.5 (+https://github.com/linkle-game)"
+PAGEVIEWS_BASE = "https://wikimedia.org/api/rest_v1/metrics/pageviews"
+USER_AGENT = "LinkleIndiaGraphBuilder/4.0 (+https://github.com/KevinJ5665/linkle)"
 
 OUT_DIR = Path("public/data")
 ENCOUNTERS_PATH = Path("pipeline/encounters.json")
@@ -133,6 +129,73 @@ def qid(uri: str) -> str:
     return uri.rsplit("/", 1)[-1]
 
 
+def fetch_wikipedia_fame() -> dict[str, int]:
+    """
+    Pulls real-world Wikipedia popularity from Wikimedia Analytics Pageviews API:
+      - Top 1,000 most-viewed English Wikipedia articles in India (past 14 days)
+      - Top 1,000 most-viewed English Wikipedia articles globally (past 12 months)
+    Returns dict: normalized_article_key -> popularity_score.
+    """
+    print("0/7 Fetching real-world Wikipedia India & Global popularity charts...")
+    fame = defaultdict(int)
+    session = requests.Session()
+    session.headers.update({"User-Agent": USER_AGENT})
+    now = datetime.now(timezone.utc)
+
+    # 1. Recent India daily top-1000 charts (gives massive boost to actual popular Indian figures)
+    in_ok = 0
+    for days_ago in range(2, 18):
+        dt = now - timedelta(days=days_ago)
+        url = f"{PAGEVIEWS_BASE}/top-per-country/IN/all-access/{dt.year}/{dt.month:02d}/{dt.day:02d}"
+        try:
+            r = session.get(url, timeout=15)
+            if r.status_code != 200:
+                continue
+            items = r.json().get("items", [])
+            if not items:
+                continue
+            in_ok += 1
+            for art in items[0].get("articles", []):
+                if art.get("project") != "en.wikipedia":
+                    continue
+                title = art.get("article", "").replace("_", " ")
+                if ":" in title or title.startswith("Main Page"):
+                    continue
+                views = int(art.get("views_ceil", 0))
+                fame[norm_key(title)] += max(1, views // 1000) * 3
+        except Exception:
+            continue
+
+    # 2. Past 12 monthly global top-1000 charts (captures truly famous global legends)
+    gl_ok = 0
+    yr, mo = now.year, now.month
+    for _ in range(12):
+        mo -= 1
+        if mo == 0:
+            mo = 12
+            yr -= 1
+        url = f"{PAGEVIEWS_BASE}/top/en.wikipedia/all-access/{yr}/{mo:02d}/all-days"
+        try:
+            r = session.get(url, timeout=15)
+            if r.status_code != 200:
+                continue
+            items = r.json().get("items", [])
+            if not items:
+                continue
+            gl_ok += 1
+            for art in items[0].get("articles", []):
+                title = art.get("article", "").replace("_", " ")
+                if ":" in title or title.startswith("Main Page"):
+                    continue
+                views = int(art.get("views", 0))
+                fame[norm_key(title)] += max(1, views // 50000)
+        except Exception:
+            continue
+
+    print(f"    -> Collected real popularity signals for {len(fame):,} Wikipedia topics ({in_ok} India days, {gl_ok} Global months).")
+    return dict(fame)
+
+
 def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool):
     for r in rows:
         item_id = qid(r["item"]["value"])
@@ -160,6 +223,7 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool):
             "domain": classify_domain(role_raw, desc_raw),
             "img": img_file,
             "curated": 0,
+            "fame": 0,
         }
 
 
@@ -403,6 +467,7 @@ def ensure_curated_entities(entities: dict) -> set[str]:
                         "domain": classify_domain(role, desc),
                         "img": img_file,
                         "curated": 1,
+                        "fame": 0,
                     }
                 else:
                     entities[found_q]["curated"] = 1
@@ -642,8 +707,19 @@ def fetch_direct_personal_links(valid_qids: set[str], pop_sl: int) -> list[tuple
     return links
 
 
-def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: set[str]):
-    print("5/7 Assembling All-India + Global knowledge graph...")
+def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: set[str], fame_map: dict[str, int]):
+    print("5/7 Assembling All-India + Global knowledge graph with real-world fame scores...")
+
+    # Attach Wikipedia pageview fame scores to entities
+    fame_hits = 0
+    for q, e in entities.items():
+        nk = norm_key(e["name"])
+        score = fame_map.get(nk, 0)
+        if score > 0:
+            e["fame"] = score
+            fame_hits += 1
+    print(f"    -> Matched {fame_hits:,} entities to real Wikipedia Top-1000 India/Global charts.")
+
     raw_edges = defaultdict(lambda: defaultdict(list))
     kept_works = 0
 
@@ -720,8 +796,6 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
             else:
                 missed.append(f"{item['p1']} <-> {item['p2']}")
         print(f"    -> Merged {matched} verified iconic encounters & collabs ({len(missed)} skipped).")
-        if missed:
-            print("    -> Skipped sample:", missed[:10])
 
     if OVERRIDES_PATH.exists():
         overrides = json.loads(OVERRIDES_PATH.read_text(encoding="utf-8"))
@@ -741,22 +815,33 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
         if (q in curated_qids and len(nbrs) >= 1) or len(nbrs) >= 2
     ]
     candidates.sort(
-        key=lambda q: (entities[q]["curated"] * 500 + entities[q]["is_india"] * 18 + entities[q]["sitelinks"]),
+        key=lambda q: (
+            entities[q]["curated"] * 600
+            + (250 if entities[q]["fame"] > 0 else 0)
+            + entities[q]["is_india"] * 18
+            + entities[q]["sitelinks"]
+        ),
         reverse=True,
     )
     active_qids = candidates[:MAX_ENTITIES]
     qid_to_idx = {q: i for i, q in enumerate(active_qids)}
 
     compact_entities = []
+    entity_meta_extra = {}
     adjacency = {}
     edge_count = 0
 
     for idx, q in enumerate(active_qids):
         e = entities[q]
+        # Format: [id, name, role, country, notability, desc, isIndia, domain, imgFile, isCurated]
         compact_entities.append([
             idx, e["name"], e["role"], e["country"], e["notability"],
             e["desc"], e["is_india"], e["domain"], e["img"], e["curated"]
         ])
+        entity_meta_extra[idx] = {
+            "sitelinks": e["sitelinks"],
+            "fame": e["fame"],
+        }
         nbr_map = {}
         for v_q, elist in raw_edges[q].items():
             if v_q not in qid_to_idx:
@@ -779,7 +864,7 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
         f"    Final Graph: {len(compact_entities):,} connected icons ({india_total:,} India | {portrait_total:,} portraits) | "
         f"{edge_count // 2:,} unique edges."
     )
-    return compact_entities, adjacency, edge_count // 2, kept_works
+    return compact_entities, entity_meta_extra, adjacency, edge_count // 2, kept_works
 
 
 def bfs_shortest(adj: dict, start: int, target: int, banned_nodes=None, banned_titles=None, max_depth=5):
@@ -806,51 +891,92 @@ def bfs_shortest(adj: dict, start: int, target: int, banned_nodes=None, banned_t
     return None
 
 
-def generate_puzzles(entities: list, adj: dict, count: int, tier: str, used_pairs: set):
+def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: str, used_pairs: set, daily_ids: set):
+    """
+    Daily: Strictly popular household names everyone actually knows!
+           Powered by real Wikipedia India/Global Top Pageviews + curated icons + top sitelinks.
+           Strictly Par 3 or Par 4 so casual players enjoy solving and sharing.
+    Grandmaster: Niche & deep-cut legends (regional cinema, indie/DHH, historical deep cuts), Par 3-5.
+    Endless: Wide mix across the full archive.
+    """
     if tier == "daily":
+        # Popular Indian household names (must have portrait + >=5 links + real fame/curated/ultra-notable)
         india_pool = [
             e[0] for e in entities
-            if e[6] == 1 and len(adj[e[0]]) >= 4 and e[8] and (e[9] == 1 or e[4] >= 64)
+            if e[6] == 1
+            and e[8]
+            and len(adj[e[0]]) >= 5
+            and (
+                e[9] == 1
+                or extra[e[0]]["fame"] >= 15
+                or (extra[e[0]]["sitelinks"] >= 70 and len(adj[e[0]]) >= 14)
+            )
         ]
+        # Popular Global legends Indians actually recognize (Einstein, Nolan, Taylor Swift, Elon Musk, Chaplin, etc.)
         global_pool = [
             e[0] for e in entities
-            if e[6] == 0 and len(adj[e[0]]) >= 8 and e[8] and (e[9] == 1 or e[4] >= 84)
+            if e[6] == 0
+            and e[8]
+            and len(adj[e[0]]) >= 8
+            and (
+                (e[9] == 1 and extra[e[0]]["sitelinks"] >= 35)
+                or (extra[e[0]]["fame"] >= 20 and extra[e[0]]["sitelinks"] >= 55)
+                or (extra[e[0]]["sitelinks"] >= 145 and len(adj[e[0]]) >= 20)
+            )
         ]
-        seed = 202621
+        max_par = 4
+        seed = 202641
     elif tier == "grandmaster":
+        # Niche / Deep-cut icons explicitly EXCLUDING the mainstream Daily A-list
         india_pool = [
             e[0] for e in entities
-            if e[6] == 1 and 28 <= e[4] <= 72 and len(adj[e[0]]) >= 4 and e[8]
+            if e[6] == 1
+            and e[8]
+            and e[0] not in daily_ids
+            and 4 <= extra[e[0]]["sitelinks"] <= 48
+            and len(adj[e[0]]) >= 4
         ]
         global_pool = [
             e[0] for e in entities
-            if e[6] == 0 and 66 <= e[4] <= 86 and len(adj[e[0]]) >= 6 and e[8]
+            if e[6] == 0
+            and e[8]
+            and e[0] not in daily_ids
+            and 46 <= extra[e[0]]["sitelinks"] <= 95
+            and len(adj[e[0]]) >= 6
         ]
-        seed = 202622
+        max_par = 5
+        seed = 202642
     else:
         india_pool = [
             e[0] for e in entities
-            if e[6] == 1 and len(adj[e[0]]) >= 3 and (e[9] == 1 or e[4] >= 40)
+            if e[6] == 1 and len(adj[e[0]]) >= 4 and (e[9] == 1 or extra[e[0]]["fame"] > 0 or e[4] >= 44)
         ]
         global_pool = [
             e[0] for e in entities
-            if e[6] == 0 and e[4] >= 72 and len(adj[e[0]]) >= 6
+            if e[6] == 0 and len(adj[e[0]]) >= 6 and (e[9] == 1 or extra[e[0]]["fame"] > 0 or e[4] >= 78)
         ]
-        seed = 202623
+        max_par = 5
+        seed = 202643
+
+    print(f"    [{tier}] Candidate pools: {len(india_pool):,} India | {len(global_pool):,} Global")
 
     if len(india_pool) < 40:
-        india_pool = [e[0] for e in entities if len(adj[e[0]]) >= 3]
+        india_pool = [e[0] for e in entities if e[6] == 1 and len(adj[e[0]]) >= 4]
     if len(global_pool) < 20:
         global_pool = india_pool
 
     puzzles = []
     rng = random.Random(seed)
     attempts = 0
-    max_attempts = count * 60
+    max_attempts = count * 90
+
+    # For Daily, keep track of recent reuse so the same celebrity doesn't appear two days in a row
+    recent_used = deque(maxlen=18)
 
     while len(puzzles) < count and attempts < max_attempts:
         attempts += 1
-        if rng.random() < 0.74:
+        india_ratio = 0.78 if tier == "daily" else 0.72
+        if rng.random() < india_ratio:
             a, b = rng.sample(india_pool, 2)
         else:
             a = rng.choice(india_pool)
@@ -858,34 +984,41 @@ def generate_puzzles(entities: list, adj: dict, count: int, tier: str, used_pair
             if a == b:
                 continue
 
-        if entities[a][7] == entities[b][7] and rng.random() < 0.78:
+        if tier == "daily" and (a in recent_used or b in recent_used):
+            continue
+
+        # Strongly prefer cross-domain matchups (e.g. Cricketer -> Actor, Freedom Fighter -> Musician)
+        if entities[a][7] == entities[b][7] and rng.random() < 0.80:
             continue
 
         pair_key = tuple(sorted((a, b)))
         if pair_key in used_pairs:
             continue
 
-        base = bfs_shortest(adj, a, b, max_depth=5)
+        base = bfs_shortest(adj, a, b, max_depth=max_par)
         if not base or len(base) - 1 < 3:
             continue
 
+        # Smart Taboo Hub: ban the highest-degree intermediate hub
         taboo_node = max(base[1:-1], key=lambda n: len(adj[n]))
-        alt = bfs_shortest(adj, a, b, banned_nodes={taboo_node}, max_depth=5)
-        if not alt or not (3 <= len(alt) - 1 <= 5):
+        alt = bfs_shortest(adj, a, b, banned_nodes={taboo_node}, max_depth=max_par)
+        if not alt or not (3 <= len(alt) - 1 <= max_par):
             continue
 
         taboo_titles = []
-        if rng.random() < 0.30:
+        if rng.random() < (0.25 if tier == "daily" else 0.35):
             first_link = adj[alt[0]][alt[1]][0][0]
             if first_link not in {"Married", "Parent & Child", "Siblings"}:
                 alt2 = bfs_shortest(
-                    adj, a, b, banned_nodes={taboo_node}, banned_titles={first_link}, max_depth=5
+                    adj, a, b, banned_nodes={taboo_node}, banned_titles={first_link}, max_depth=max_par
                 )
-                if alt2 and 3 <= len(alt2) - 1 <= 5:
+                if alt2 and 3 <= len(alt2) - 1 <= max_par:
                     taboo_titles = [first_link]
                     alt = alt2
 
         used_pairs.add(pair_key)
+        recent_used.append(a)
+        recent_used.append(b)
         puzzles.append({
             "id": len(puzzles) + 1,
             "tier": tier,
@@ -897,12 +1030,12 @@ def generate_puzzles(entities: list, adj: dict, count: int, tier: str, used_pair
             "samplePath": alt,
         })
 
-    print(f"    Generated {len(puzzles)} {tier} cross-domain puzzles.")
-    return puzzles
+    print(f"    Generated {len(puzzles)} {tier} puzzles.")
+    return puzzles, set(india_pool) | set(global_pool)
 
 
 def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_works):
-    print("6/7 Writing static CDN index, puzzles & 256 shards...")
+    print("6/7 Writing static CDN index, puzzles, 256 shards & synchronized buildId...")
     shards_dir = OUT_DIR / "shards"
     shards_dir.mkdir(parents=True, exist_ok=True)
 
@@ -925,9 +1058,12 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
             encoding="utf-8",
         )
 
+    now_utc = datetime.now(timezone.utc)
+    build_id = now_utc.strftime("%Y%m%d_%H%M%S")
+
     (OUT_DIR / "puzzles.json").write_text(
         json.dumps(
-            {"daily": daily, "grandmaster": grandmaster, "endless": endless},
+            {"buildId": build_id, "daily": daily, "grandmaster": grandmaster, "endless": endless},
             ensure_ascii=False,
             separators=(",", ":"),
         ),
@@ -937,9 +1073,20 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
     total_bytes = sum(p.stat().st_size for p in OUT_DIR.rglob("*.json"))
     india_count = sum(1 for e in entities if e[6] == 1)
     portrait_count = sum(1 for e in entities if e[8])
+
+    daily_preview = [
+        f"#{p['id']}: {entities[p['start']][1]} -> {entities[p['target']][1]} (Par {p['par']})"
+        for p in daily[:10]
+    ]
+    gm_preview = [
+        f"#{p['id']}: {entities[p['start']][1]} -> {entities[p['target']][1]} (Par {p['par']})"
+        for p in grandmaster[:5]
+    ]
+
     meta = {
-        "edition": "All-India History, Culture, DHH, Sports & Portraits",
-        "builtAt": datetime.now(timezone.utc).isoformat(),
+        "buildId": build_id,
+        "edition": "All-India Popular Daily & Niche Grandmaster",
+        "builtAt": now_utc.isoformat(),
         "entityCount": len(entities),
         "indiaEntityCount": india_count,
         "portraitCount": portrait_count,
@@ -950,14 +1097,19 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
         "grandmasterCount": len(grandmaster),
         "endlessCount": len(endless),
         "totalSizeMB": round(total_bytes / (1024 * 1024), 2),
+        "dailyPreview": daily_preview,
+        "grandmasterPreview": gm_preview,
     }
-    (OUT_DIR / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    (OUT_DIR / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print(f"7/7 Complete! Output size: {meta['totalSizeMB']} MB | Icons: {len(entities):,} | Portraits: {portrait_count:,}")
+    print("    Sample Popular Daily Puzzles:")
+    for line in daily_preview[:6]:
+        print("      ", line)
+    print(f"7/7 Complete! BuildId: {build_id} | Size: {meta['totalSizeMB']} MB | Icons: {len(entities):,}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build Linkle All-India deep knowledge shards.")
+    parser = argparse.ArgumentParser(description="Build Linkle All-India Popular Daily & Niche Grandmaster shards.")
     parser.add_argument("--lite", action="store_true", help="Fast smaller build for quick testing")
     args = parser.parse_args()
 
@@ -965,16 +1117,17 @@ def main():
     pop_sl = 6 if args.lite else 2
     global_sl = 64 if args.lite else 46
 
+    fame_map = fetch_wikipedia_fame()
     ents = fetch_entities(india_sl, pop_sl, global_sl)
     curated_qids = ensure_curated_entities(ents)
     wks = fetch_works_and_events(set(ents.keys()), pop_sl, global_sl)
     direct = fetch_direct_personal_links(set(ents.keys()), pop_sl)
-    compact, graph, edge_count, kept_works = build_graph(ents, wks, direct, curated_qids)
+    compact, extra, graph, edge_count, kept_works = build_graph(ents, wks, direct, curated_qids, fame_map)
 
     used_pairs = set()
-    daily = generate_puzzles(compact, graph, 365, "daily", used_pairs)
-    grandmaster = generate_puzzles(compact, graph, 365, "grandmaster", used_pairs)
-    endless = generate_puzzles(compact, graph, 500, "endless", used_pairs)
+    daily, daily_pool_ids = generate_puzzles(compact, extra, graph, 365, "daily", used_pairs, set())
+    grandmaster, _ = generate_puzzles(compact, extra, graph, 365, "grandmaster", used_pairs, daily_pool_ids)
+    endless, _ = generate_puzzles(compact, extra, graph, 500, "endless", used_pairs, set())
 
     write_outputs(compact, graph, daily, grandmaster, endless, edge_count, kept_works)
 

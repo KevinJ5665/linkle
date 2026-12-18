@@ -1,5 +1,5 @@
 const SHARD_COUNT = 256;
-const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026
+const LAUNCH_UTC = Date.UTC(2026, 11, 17); // Dec 17, 2026 00:00:00 UTC
 
 const INDIAN_ALIASES = {
   srk: "shah rukh khan",
@@ -52,7 +52,6 @@ function normalizeText(str = "") {
     .toLowerCase();
 }
 
-// Phonetic/fuzzy collapse for Indian spellings (e.g. Siddhu -> Sidhu, Rajnikanth -> Rajinikanth)
 function fuzzyKey(str = "") {
   return normalizeText(str)
     .replace(/[^a-z0-9]/g, "")
@@ -75,16 +74,53 @@ class LinkleGraphClient {
     this.bioCache = new Map();
     this.puzzles = null;
     this.meta = null;
+    this.buildId = "v1";
+    this.clockOffsetMs = 0; // Server UTC clock minus client local clock
     this.ready = false;
   }
 
   async init() {
     if (this.ready) return this.meta;
 
-    const [entRes, puzRes, metaRes] = await Promise.all([
-      fetch("/data/entities.min.json"),
-      fetch("/data/puzzles.json"),
-      fetch("/data/meta.json").catch(() => null),
+    // 1. Always fetch meta.json fresh (tiny ~600B) AND sync global server UTC clock via /api/today
+    const [metaRes, todayRes] = await Promise.all([
+      fetch("/data/meta.json", { cache: "no-store" }).catch(() => null),
+      fetch("/api/today", { cache: "no-store" }).catch(() => null),
+    ]);
+
+    let metaData = null;
+    if (metaRes && metaRes.ok) {
+      const mType = metaRes.headers.get("content-type") || "";
+      if (mType.includes("application/json")) {
+        metaData = await metaRes.json();
+      }
+      // Fallback server clock from HTTP Date header if /api/today isn't available locally
+      const hdrDate = metaRes.headers.get("date");
+      if (hdrDate) {
+        const parsed = Date.parse(hdrDate);
+        if (Number.isFinite(parsed)) {
+          this.clockOffsetMs = parsed - Date.now();
+        }
+      }
+    }
+
+    if (todayRes && todayRes.ok) {
+      const tType = todayRes.headers.get("content-type") || "";
+      if (tType.includes("application/json")) {
+        const tJson = await todayRes.json();
+        if (Number.isFinite(tJson.serverNowMs)) {
+          this.clockOffsetMs = tJson.serverNowMs - Date.now();
+        }
+      }
+    }
+
+    this.buildId = metaData?.buildId || metaData?.builtAt || "v1";
+    const vQuery = `?v=${encodeURIComponent(this.buildId)}`;
+
+    // 2. Fetch version-pinned entities + puzzles so EVERY user worldwide gets the EXACT same graph build
+    const [entRes, puzRes] = await Promise.all([
+      fetch(`/data/entities.min.json${vQuery}`),
+      fetch(`/data/puzzles.json${vQuery}`),
     ]);
 
     if (!entRes.ok || !puzRes.ok) {
@@ -102,7 +138,7 @@ class LinkleGraphClient {
 
     this.entities = await entRes.json();
     this.puzzles = await puzRes.json();
-    this.meta = metaRes && metaRes.ok ? await metaRes.json() : { entityCount: this.entities.length };
+    this.meta = metaData || { buildId: this.buildId, entityCount: this.entities.length };
 
     for (const row of this.entities) {
       const id = row[0];
@@ -134,6 +170,35 @@ class LinkleGraphClient {
 
     this.ready = true;
     return this.meta;
+  }
+
+  getServerNowMs() {
+    return Date.now() + this.clockOffsetMs;
+  }
+
+  getUtcDayNumber() {
+    return Math.max(0, Math.floor((this.getServerNowMs() - LAUNCH_UTC) / 86400000));
+  }
+
+  getUtcDateKey() {
+    return new Date(this.getServerNowMs()).toISOString().slice(0, 10);
+  }
+
+  getUtcDateShortLabel() {
+    const d = new Date(this.getServerNowMs());
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${months[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  }
+
+  getMidnightCountdown() {
+    const nowMs = this.getServerNowMs();
+    const now = new Date(nowMs);
+    const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0);
+    const diff = Math.max(0, next - nowMs);
+    const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
+    const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
+    const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
+    return `${h}:${m}:${s}`;
   }
 
   getEntity(id) {
@@ -246,7 +311,8 @@ class LinkleGraphClient {
     if (!this.shardCache.has(shardIdx)) {
       if (!this.pendingShards.has(shardIdx)) {
         const file = String(shardIdx).padStart(3, "0");
-        const promise = fetch(`/data/shards/${file}.json`)
+        const vQuery = `?v=${encodeURIComponent(this.buildId)}`;
+        const promise = fetch(`/data/shards/${file}.json${vQuery}`)
           .then((r) => {
             if (!r.ok) throw new Error(`Failed loading shard ${file}`);
             return r.json();
@@ -343,33 +409,36 @@ class LinkleGraphClient {
     return bestHub;
   }
 
-  getUtcDayNumber() {
-    return Math.max(0, Math.floor((Date.now() - LAUNCH_UTC) / 86400000));
-  }
-
-  getUtcDateKey() {
-    return new Date().toISOString().slice(0, 10);
-  }
-
   getPuzzleForMode(mode, endlessIndex = 0) {
     if (!this.puzzles) return null;
     const dayNum = this.getUtcDayNumber();
+    const utcDate = this.getUtcDateKey();
+    const dateLabel = this.getUtcDateShortLabel();
+
     if (mode === "daily") {
       const list = this.puzzles.daily || [];
       if (!list.length) return null;
+      const picked = list[dayNum % list.length];
       return {
-        ...list[dayNum % list.length],
+        ...picked,
         displayNumber: dayNum + 1,
-        cacheKey: `daily_in_${this.getUtcDateKey()}`,
+        dateLabel,
+        buildId: this.buildId,
+        cacheKey: `daily_g_${utcDate}_${this.buildId}`,
+        statsKey: `daily_${utcDate}`,
       };
     }
     if (mode === "grandmaster") {
       const list = this.puzzles.grandmaster || [];
       if (!list.length) return null;
+      const picked = list[dayNum % list.length];
       return {
-        ...list[dayNum % list.length],
+        ...picked,
         displayNumber: dayNum + 1,
-        cacheKey: `gm_in_${this.getUtcDateKey()}`,
+        dateLabel,
+        buildId: this.buildId,
+        cacheKey: `gm_g_${utcDate}_${this.buildId}`,
+        statsKey: `gm_${utcDate}`,
       };
     }
     const list = this.puzzles.endless || this.puzzles.daily || [];
@@ -378,7 +447,10 @@ class LinkleGraphClient {
     return {
       ...list[safeIdx],
       displayNumber: safeIdx + 1,
-      cacheKey: `endless_in_${safeIdx}`,
+      dateLabel: null,
+      buildId: this.buildId,
+      cacheKey: `endless_g_${safeIdx}_${this.buildId}`,
+      statsKey: `endless_${safeIdx}`,
     };
   }
 

@@ -124,16 +124,6 @@ function formatTime(ms) {
   return `${mins}:${secs}.${tenths}`;
 }
 
-function getMidnightCountdown() {
-  const now = new Date();
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0);
-  const diff = Math.max(0, next - now.getTime());
-  const h = String(Math.floor(diff / 3600000)).padStart(2, "0");
-  const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
-  const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-  return `${h}:${m}:${s}`;
-}
-
 export default function App() {
   const [bootState, setBootState] = useState("loading");
   const [meta, setMeta] = useState(null);
@@ -168,7 +158,7 @@ export default function App() {
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [bioEntity, setBioEntity] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [countdown, setCountdown] = useState(getMidnightCountdown());
+  const [countdown, setCountdown] = useState(() => graphClient.getMidnightCountdown());
 
   const inputRef = useRef(null);
   const canvasEndRef = useRef(null);
@@ -180,6 +170,7 @@ export default function App() {
       .then((m) => {
         if (!active) return;
         setMeta(m);
+        setCountdown(graphClient.getMidnightCountdown());
         setBootState("ready");
       })
       .catch((err) => {
@@ -205,7 +196,14 @@ export default function App() {
     setMobileDetailsOpen(false);
 
     const isRanked = mode !== "endless";
-    const cached = isRanked ? getPuzzleRecord(nextPuzzle.cacheKey) : null;
+    const rawCached = isRanked ? getPuzzleRecord(nextPuzzle.cacheKey) : null;
+    // Validate cached record matches current start/target so rebuilds never mix IDs
+    const cached =
+      rawCached &&
+      rawCached.start === nextPuzzle.start &&
+      rawCached.target === nextPuzzle.target
+        ? rawCached
+        : null;
 
     if (cached) {
       setStatus(cached.status);
@@ -251,7 +249,7 @@ export default function App() {
   }, [status, startedAt]);
 
   useEffect(() => {
-    const id = setInterval(() => setCountdown(getMidnightCountdown()), 1000);
+    const id = setInterval(() => setCountdown(graphClient.getMidnightCountdown()), 1000);
     return () => clearInterval(id);
   }, []);
 
@@ -330,6 +328,8 @@ export default function App() {
     if (mode !== "endless") {
       savePuzzleProgress(puzzle.cacheKey, {
         status: "playing",
+        start: puzzle.start,
+        target: puzzle.target,
         startedAt: now,
         elapsedMs: 0,
         leftChain: initialLeft,
@@ -371,7 +371,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          puzzleKey: puzzle.cacheKey,
+          puzzleKey: puzzle.statsKey || puzzle.cacheKey,
           steps: finalSteps,
           elapsedMs: finalMs,
           bridgeNodeIds: middleNodes,
@@ -387,6 +387,8 @@ export default function App() {
       puzzle.cacheKey,
       {
         status: "won",
+        start: puzzle.start,
+        target: puzzle.target,
         startedAt,
         elapsedMs: finalMs,
         leftChain: nextLeft,
@@ -453,6 +455,8 @@ export default function App() {
     if (mode !== "endless") {
       savePuzzleProgress(puzzle.cacheKey, {
         status: "playing",
+        start: puzzle.start,
+        target: puzzle.target,
         startedAt,
         elapsedMs: Date.now() - startedAt,
         leftChain: nextLeft,
@@ -480,6 +484,8 @@ export default function App() {
       if (mode !== "endless") {
         savePuzzleProgress(puzzle.cacheKey, {
           status: "playing",
+          start: puzzle.start,
+          target: puzzle.target,
           startedAt,
           elapsedMs: Date.now() - startedAt,
           leftChain: nextLeft,
@@ -495,6 +501,8 @@ export default function App() {
       if (mode !== "endless") {
         savePuzzleProgress(puzzle.cacheKey, {
           status: "playing",
+          start: puzzle.start,
+          target: puzzle.target,
           startedAt,
           elapsedMs: Date.now() - startedAt,
           leftChain,
@@ -533,6 +541,8 @@ export default function App() {
         if (mode !== "endless") {
           savePuzzleProgress(puzzle.cacheKey, {
             status: "playing",
+            start: puzzle.start,
+            target: puzzle.target,
             startedAt,
             elapsedMs: Date.now() - startedAt,
             leftChain,
@@ -561,6 +571,8 @@ export default function App() {
       puzzle.cacheKey,
       {
         status: "gaveup",
+        start: puzzle.start,
+        target: puzzle.target,
         startedAt,
         elapsedMs: finalMs,
         leftChain,
@@ -584,9 +596,9 @@ export default function App() {
     const targetEnt = graphClient.getEntity(puzzle.target);
     const modeLabel =
       mode === "daily"
-        ? `LINKLE INDIA #${puzzle.displayNumber} 🇮🇳`
+        ? `LINKLE DAILY #${puzzle.displayNumber} (${puzzle.dateLabel}) 🇮🇳`
         : mode === "grandmaster"
-        ? `LINKLE GRANDMASTER #${puzzle.displayNumber} 🏛️`
+        ? `LINKLE GRANDMASTER #${puzzle.displayNumber} (${puzzle.dateLabel}) 🏛️`
         : `LINKLE ENDLESS #${puzzle.displayNumber} ∞`;
 
     if (status === "gaveup") {
@@ -627,7 +639,7 @@ export default function App() {
           <Compass className="w-6 h-6 text-[#FFFDF9]" />
         </div>
         <h1 className="font-serif-display text-2xl font-semibold text-[#26231F]">Loading Archive...</h1>
-        <p className="text-sm text-[#6C655B] mt-1.5">Indexing Indian history, music, cinema, cricket, creators and portraits</p>
+        <p className="text-sm text-[#6C655B] mt-1.5">Syncing today's global daily challenge and portraits</p>
       </div>
     );
   }
@@ -668,6 +680,13 @@ export default function App() {
   const canUndo =
     (activeSide === "left" && leftChain.length > 1) ||
     (activeSide === "right" && rightChain.length > 1);
+
+  const puzzleHeading =
+    mode === "daily"
+      ? `Daily #${puzzle.displayNumber} (${puzzle.dateLabel})`
+      : mode === "grandmaster"
+      ? `Grandmaster #${puzzle.displayNumber} (${puzzle.dateLabel})`
+      : `Endless #${puzzle.displayNumber}`;
 
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-[#F6F3EC] text-[#26231F] overflow-hidden">
@@ -883,11 +902,7 @@ export default function App() {
           <div className="flex items-center justify-between">
             <div>
               <span className="text-[11px] uppercase tracking-wider font-semibold text-[#6C655B]">
-                {mode === "daily"
-                  ? `Daily India #${puzzle.displayNumber}`
-                  : mode === "grandmaster"
-                  ? `Grandmaster #${puzzle.displayNumber}`
-                  : `Endless Roll #${puzzle.displayNumber}`}
+                {puzzleHeading}
               </span>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="font-mono-tech text-xs font-semibold px-2 py-0.5 rounded-md bg-[#3B6B58]/12 text-[#2B5243]">
@@ -1079,14 +1094,25 @@ export default function App() {
                   <Play className="w-6 h-6 fill-current ml-0.5" />
                 </div>
                 <h2 className="font-serif-display text-2xl font-semibold text-[#26231F]">
-                  {mode === "daily"
-                    ? `Daily India #${puzzle.displayNumber}`
-                    : mode === "grandmaster"
-                    ? `Grandmaster #${puzzle.displayNumber}`
-                    : `Endless Bridge #${puzzle.displayNumber}`}
+                  {puzzleHeading}
                 </h2>
                 <p className="text-sm text-[#6C655B] mt-2 leading-relaxed">
-                  Bridge two icons in <strong className="text-[#26231F]">Par {puzzle.par} steps</strong>: from freedom fighters and scientists to cricketers, rappers, filmmakers, and global legends.
+                  {mode === "daily" ? (
+                    <>
+                      Same challenge worldwide today! Bridge two popular icons in{" "}
+                      <strong className="text-[#26231F]">Par {puzzle.par} steps</strong> while avoiding the Taboo hub.
+                    </>
+                  ) : mode === "grandmaster" ? (
+                    <>
+                      Deep-cut niche challenge for trivia masters. Connect both icons in{" "}
+                      <strong className="text-[#26231F]">Par {puzzle.par} steps</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Unlimited practice across the full archive. Connect both icons in{" "}
+                      <strong className="text-[#26231F]">Par {puzzle.par} steps</strong>.
+                    </>
+                  )}
                 </p>
 
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-[#524B42]">
@@ -1103,7 +1129,7 @@ export default function App() {
                   </span>
                   {mode !== "endless" && (
                     <span className="flex items-center gap-1">
-                      <Lock className="w-3.5 h-3.5 text-[#B07D2B]" /> One shot per day
+                      <Lock className="w-3.5 h-3.5 text-[#B07D2B]" /> Same global puzzle
                     </span>
                   )}
                 </div>
@@ -1609,7 +1635,7 @@ export default function App() {
 
             {mode !== "endless" && (
               <div className="mt-4 text-center text-xs text-[#6C655B] font-mono-tech">
-                Next Daily India puzzle in {countdown}
+                Next Global Daily resets in {countdown}
               </div>
             )}
           </div>
@@ -1632,7 +1658,7 @@ export default function App() {
             </div>
             <ul className="space-y-2.5 text-sm text-[#4A453E] leading-relaxed">
               <li>
-                <strong>Goal:</strong> Connect the <strong>Start</strong> icon to the <strong>Target</strong> icon in the fewest steps and fastest time.
+                <strong>Global Daily vs Grandmaster:</strong> Everyone worldwide gets the exact same <strong>Daily</strong> puzzle featuring popular icons. Switch to <strong>Grandmaster</strong> for niche deep cuts!
               </li>
               <li>
                 <strong>Tap Any Person to Learn:</strong> Tap any photo, name, or info icon anywhere in the game to pop up a clear portrait and a quick bio paragraph.

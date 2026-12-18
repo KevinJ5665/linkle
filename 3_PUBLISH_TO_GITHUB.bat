@@ -55,7 +55,7 @@ git remote add origin "%REPO_URL%"
 echo.
 echo Saving your local changes...
 git add .
-git commit -m "Upgrade Linkle: Mobile UX, Clickable Character Bios, All-India DHH/Punjabi/Creators, Zero En-Dashes"
+git commit -m "Sync Global Daily worldwide + Popular Household Names Daily vs Niche Grandmaster"
 
 echo.
 echo Syncing with latest cloud build before pushing...
