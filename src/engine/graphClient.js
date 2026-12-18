@@ -153,6 +153,7 @@ class LinkleGraphClient {
       const isIndia = row[6] === 1;
       const domain = row[7] || "other";
       const img = row[8] || "";
+      const wikiTitle = row[10] || name;
 
       this.byId.set(id, {
         id,
@@ -164,6 +165,7 @@ class LinkleGraphClient {
         isIndia,
         domain,
         img,
+        wikiTitle,
         isLive: false,
         normName: normalizeText(name),
         normCompact: normalizeText(name).replace(/[^a-z0-9]/g, ""),
@@ -188,6 +190,7 @@ class LinkleGraphClient {
       role: stripDashes(ent.role || "Notable Figure"),
       country: stripDashes(ent.country || "Global"),
       desc: stripDashes(ent.desc || ""),
+      wikiTitle: ent.wikiTitle || stripDashes(ent.name),
       isLive: true,
     };
     this.liveById.set(normalized.id, normalized);
@@ -322,12 +325,20 @@ class LinkleGraphClient {
     };
 
     try {
-      const slug = encodeURIComponent(entity.name.replace(/ /g, "_"));
+      const canonicalTitle = (entity.wikiTitle || entity.name).trim();
+      const slug = encodeURIComponent(canonicalTitle.replace(/ /g, "_"));
       const resp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}?redirect=true`);
 
       let data = resp.ok ? await resp.json() : null;
-      if (!data || data.type === "disambiguation" || !data.extract) {
-        const searchQ = encodeURIComponent(`${entity.name} ${entity.role !== "Notable Icon" ? entity.role : ""}`.trim());
+      const looksNonPerson =
+        data &&
+        canonicalTitle === entity.name &&
+        !/(born|was an?|is an?|actor|actress|singer|rapper|musician|director|cricketer|politician|minister|scientist|author|poet|band|group|entrepreneur|youtuber|comedian|footballer|player|boxer|athlete|emperor|king|queen|prince)/i.test(
+          `${data.description || ""} ${(data.extract || "").slice(0, 220)}`
+        );
+
+      if (!data || data.type === "disambiguation" || !data.extract || looksNonPerson) {
+        const searchQ = encodeURIComponent(`${entity.name} ${entity.role !== "Notable Icon" ? entity.role : ""} ${entity.country !== "Global" ? entity.country : ""}`.trim());
         const sr = await fetch(
           `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${searchQ}&srlimit=1&format=json&origin=*`
         );
@@ -437,6 +448,8 @@ class LinkleGraphClient {
         body: JSON.stringify({
           nameA: entA.name,
           nameB: entB.name,
+          wikiA: entA.wikiTitle || entA.name,
+          wikiB: entB.wikiTitle || entB.name,
           roleA: entA.role,
           roleB: entB.role,
           tabooTitles: Array.from(tabooTitles),

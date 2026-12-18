@@ -55,7 +55,7 @@ git remote add origin "%REPO_URL%"
 echo.
 echo Saving your local changes...
 git add .
-git commit -m "Fix v7: Anti-vandalism country engine, true primary roles, and full unabridged explanations"
+git commit -m "Fix v8: Lifespan chronology guard + exact canonical Wikipedia titles"
 
 echo.
 echo Syncing with latest cloud build before pushing...

@@ -140,10 +140,12 @@ export default async function handler(req, res) {
       const country = isIndia ? "India" : "Global";
       const img = extractImg(ent.claims?.P18?.[0]?.mainsnak?.datavalue?.value || "");
 
+      const wikiTitle = ent.sitelinks?.enwiki?.title || name;
       results.push({
         id: `live:${qid}`,
         qid,
         name,
+        wikiTitle,
         role,
         country,
         notability: Math.min(95, Math.max(30, Object.keys(ent.sitelinks || {}).length * 3)),

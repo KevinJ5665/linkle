@@ -244,7 +244,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { nameA, nameB, roleA = "", roleB = "", tabooTitles = [] } = req.body || {};
+    const { nameA, nameB, wikiA = "", wikiB = "", roleA = "", roleB = "", tabooTitles = [] } = req.body || {};
     if (
       typeof nameA !== "string" ||
       typeof nameB !== "string" ||
@@ -256,9 +256,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Invalid names" });
     }
 
-    const pairKey = [normKey(nameA), normKey(nameB)].sort().join("|");
-    // v2 cache namespace clears all older v1 truncated snippets automatically
-    const cacheKey = `vlink:v2:${pairKey}`;
+    const keyA = normKey(wikiA || nameA);
+    const keyB = normKey(wikiB || nameB);
+    const pairKey = [keyA, keyB].sort().join("|");
+    // v3 cache namespace uses exact canonical Wikipedia titles
+    const cacheKey = `vlink:v3:${pairKey}`;
 
     if (redis) {
       try {
@@ -276,8 +278,8 @@ export default async function handler(req, res) {
     }
 
     const [pageA, pageB] = await Promise.all([
-      resolveWikiPage(nameA.trim(), roleA),
-      resolveWikiPage(nameB.trim(), roleB),
+      resolveWikiPage((wikiA || nameA).trim(), roleA),
+      resolveWikiPage((wikiB || nameB).trim(), roleB),
     ]);
 
     if (!pageA || !pageB || pageA.title === pageB.title) {

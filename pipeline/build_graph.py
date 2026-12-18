@@ -1,18 +1,20 @@
 """
-Linkle All-India Smart Daily & Niche Grandmaster Knowledge Graph Compiler (v7)
-Fixes data quality issues permanently:
-  1. Anti-Vandalism Country Engine (derive_best_country):
-     Uses English Wikidata description demonyms + verified Indian roster + multi-value P27
-     instead of blindly trusting vandalized single P27 claims (fixes Dulquer Salmaan -> India!).
-  2. Position-Aware Primary Role Engine (derive_best_role):
-     Reads the earliest primary role in the English Wikidata description so actors who also
-     produced or directed one film show their TRUE primary role:
-       - Mohanlal -> Actor (not Film Director)
-       - Mammootty -> Actor (not Film Producer)
-       - Rohit Shetty -> Film Director
-       - Narendra Modi -> Prime Minister
-       - Jay Shah -> Sports Executive
-  3. All-India Household Daily vs Niche Grandmaster curation.
+Linkle All-India Smart Daily & Niche Grandmaster Knowledge Graph Compiler (v8)
+Eliminates homonym/anachronism bugs and wrong-Wikipedia-page bugs permanently:
+  1. Chronological / Lifespan Sanity Guard (P569 birth year & P570 death year):
+     - Blocks impossible anachronisms (e.g. Mughal Emperor Akbar, d. 1605, wrongly linked
+       by Wikidata editors to the 1989 Malayalam movie Utharam!).
+     - Enforces lifespan overlap across screen, music, score, band, sports, family & mentor links.
+     - Allows posthumous releases up to 10 years after death and biopics (P921) of any era.
+  2. Exact Canonical English Wikipedia Title (enwiki) Stored Per Entity:
+     - Guarantees clicking "Divine" opens "Divine (rapper)" (never spiritual Divinity!),
+       "King" opens "King (singer)", "Badshah" opens "Badshah (rapper)", "Vijay" opens
+       "Vijay (actor)", "Bohemia" opens "Bohemia (rapper)", etc.
+     - Also powers exact Wikipedia resolution in /api/verify realtime link checking!
+  3. Era-Aware Puzzle Quality Gate:
+     - Pre-1850 historical figures must be truly famous (e.g. Akbar, Shivaji, Ashoka) to
+       appear as Start/Target pairs, keeping obscure medieval princes out of Endless & Daily.
+  4. Anti-Vandalism Country Engine + Position-Aware Primary Role Engine.
 """
 
 import argparse
@@ -35,7 +37,7 @@ ENDPOINTS = [
 
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 PAGEVIEWS_BASE = "https://wikimedia.org/api/rest_v1/metrics/pageviews"
-USER_AGENT = "LinkleIndiaGraphBuilder/7.0 (+https://github.com/KevinJ5665/linkle)"
+USER_AGENT = "LinkleIndiaGraphBuilder/8.0 (+https://github.com/KevinJ5665/linkle)"
 
 OUT_DIR = Path("public/data")
 ENCOUNTERS_PATH = Path("pipeline/encounters.json")
@@ -57,7 +59,6 @@ COLONIAL_NON_INDIAN_HINTS = (
     "viceroy", "governor-general",
 )
 
-# Explicit nationality demonyms in English Wikidata descriptions (guards against P27 vandalism!)
 DESC_COUNTRY_RULES = [
     (r"\bindian\b", "India"),
     (r"\b(malayalam|bollywood|tollywood|kollywood|sandalwood|marathi|bhojpuri|gujarati|odia|assamese)\b", "India"),
@@ -95,7 +96,6 @@ DESC_COUNTRY_RULES = [
     (r"\bdutch\b", "Netherlands"),
 ]
 
-# Tier 0: Supreme executive / special titles that always take precedence over generic "businessman/writer"
 SUPREME_ROLE_RULES = [
     (r"\bprime minister\b", "Prime Minister"),
     (r"\bpresident of india\b", "President"),
@@ -106,7 +106,6 @@ SUPREME_ROLE_RULES = [
     (r"\b(union minister|home minister|defence minister|finance minister|external affairs)\b", "Politician"),
 ]
 
-# Primary roles checked by EARLIEST position in the English description so "Indian actor and film producer" -> Actor!
 POSITIONAL_ROLE_RULES = [
     (r"\bfilm director\b|\bfilmmaker\b", "Film Director"),
     (r"\bplayback singer\b", "Playback Singer"),
@@ -147,7 +146,6 @@ POSITIONAL_ROLE_RULES = [
     (r"\b(novelist|playwright|author|writer)\b", "Author"),
 ]
 
-# Fallback priority for unordered P106 occupation list (Actor & Singer rank ABOVE Film Producer / Author)
 OCCUPATION_FALLBACK_ORDER = [
     ("prime minister", "Prime Minister"),
     ("politician", "Politician"),
@@ -214,16 +212,81 @@ def norm_key(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", base.lower())
 
 
+def safe_year(val) -> int | None:
+    if val is None or val == "":
+        return None
+    s = str(val).strip()
+    m = re.match(r"^[+-]?(\d{1,4})", s)
+    if not m:
+        return None
+    yr = int(m.group(1))
+    if s.startswith("-"):
+        yr = -yr
+    if -3000 <= yr <= 2030:
+        return yr
+    return None
+
+
+def extract_claim_year(claims: dict, prop: str) -> int | None:
+    arr = claims.get(prop) or []
+    if not arr:
+        return None
+    time_str = arr[0].get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("time", "")
+    return safe_year(time_str)
+
+
+def is_chronologically_valid_member(entity: dict, work_year: int | None, edge_type: str, is_subject: bool) -> bool:
+    """
+    Blocks impossible anachronisms on Wikidata!
+    Example: Mughal Emperor Akbar (1542-1605) CANNOT be producer/cast of Utharam (1989)!
+    """
+    if is_subject or edge_type in ("biopic", "book"):
+        return True
+    if work_year is None:
+        return True
+    by = entity.get("birth_year")
+    dy = entity.get("death_year")
+    # Allow up to 10 years posthumous credit (e.g. posthumous album/film), reject anything older
+    if dy is not None and work_year > dy + 10:
+        return False
+    # Person cannot participate in a film/song/event before they were born
+    if by is not None and work_year < by:
+        return False
+    return True
+
+
+def lifespans_compatible(ent_u: dict, ent_v: dict, edge_type: str) -> bool:
+    """
+    Even when a work lacks a release year on Wikidata, two real-world collaborators
+    (cast, crew, musicians, teammates, family, mentors) must have compatible eras!
+    """
+    if edge_type in ("biopic", "book"):
+        return True
+
+    bu, du = ent_u.get("birth_year"), ent_u.get("death_year")
+    bv, dv = ent_v.get("birth_year"), ent_v.get("death_year")
+
+    # Reject if one person died more than 10 years before the other was even born
+    if du is not None and bv is not None and bv > du + 10:
+        return False
+    if dv is not None and bu is not None and bu > dv + 10:
+        return False
+
+    # Reject impossible birth-year gaps (> 100 years) on personal/family/mentor links
+    if edge_type in ("family", "mentor") and bu is not None and bv is not None:
+        if abs(bu - bv) > 95:
+            return False
+
+    return True
+
+
 def derive_best_role(desc: str, roles_blob: str = "") -> str:
     d = (desc or "").lower()
 
-    # 1. Check supreme specific titles first (Prime Minister, Sports Executive, Freedom Fighter, etc.)
     for pattern, label in SUPREME_ROLE_RULES:
         if re.search(pattern, d):
             return label
 
-    # 2. Pick the EARLIEST primary profession mentioned in the English description!
-    #    ("Indian actor and film producer" -> Actor at pos 7 beats Film Producer at pos 17!)
     earliest_pos = 999999
     earliest_label = None
     for pattern, label in POSITIONAL_ROLE_RULES:
@@ -234,7 +297,6 @@ def derive_best_role(desc: str, roles_blob: str = "") -> str:
     if earliest_label:
         return earliest_label
 
-    # 3. Fallback to priority-ordered check over P106 occupations
     occ = (roles_blob or "").lower()
     for kw, label in OCCUPATION_FALLBACK_ORDER:
         if kw in occ:
@@ -248,15 +310,8 @@ def derive_best_role(desc: str, roles_blob: str = "") -> str:
 
 
 def derive_best_country(desc: str, countries_blob: str = "", mark_india: bool = False) -> str:
-    """
-    Anti-vandalism country resolver:
-      - Trusts explicit demonym in English Wikidata description FIRST (e.g. 'Indian actor' -> India),
-        protecting against unreferenced P27 vandalism like Dulquer Salmaan -> Pakistan.
-      - Handles multi-value P27 (e.g. 'India|British Raj' -> India).
-    """
     d = (desc or "").lower()
 
-    # Special guard: if Pakistani is explicitly in description, return Pakistan (not India via Punjabi)
     if re.search(r"\bpakistani\b", d) and not re.search(r"\bindian\b", d):
         return "Pakistan"
 
@@ -264,7 +319,6 @@ def derive_best_country(desc: str, countries_blob: str = "", mark_india: bool = 
         if re.search(pattern, d):
             return country_name
 
-    # Inspect all P27 country labels cleanly
     c_list = [clean_dashes(c).strip() for c in (countries_blob or "").split("|") if c.strip()]
     if c_list:
         for c in c_list:
@@ -380,6 +434,9 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool, check
         role_best = derive_best_role(desc_raw, roles_blob)
         country_best = derive_best_country(desc_raw, countries_blob, mark_india=mark_india)
         img_file = extract_image_filename(r.get("image", {}).get("value", ""))
+        wiki_title = r.get("wikiTitle", {}).get("value", "").strip()
+        by = safe_year(r.get("birthYear", {}).get("value"))
+        dy = safe_year(r.get("deathYear", {}).get("value"))
 
         effective_india = 1 if (mark_india or country_best == "India") else 0
         if check_colonial and effective_india == 1 and is_colonial_foreigner(country_best, desc_raw):
@@ -392,6 +449,12 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool, check
                 entities[item_id]["country"] = "India"
             if not entities[item_id]["img"] and img_file:
                 entities[item_id]["img"] = img_file
+            if not entities[item_id]["wiki_title"] and wiki_title:
+                entities[item_id]["wiki_title"] = wiki_title
+            if entities[item_id]["birth_year"] is None and by is not None:
+                entities[item_id]["birth_year"] = by
+            if entities[item_id]["death_year"] is None and dy is not None:
+                entities[item_id]["death_year"] = dy
             if not entities[item_id]["desc"] and desc_raw:
                 entities[item_id]["desc"] = desc_raw
                 entities[item_id]["role"] = derive_best_role(desc_raw, roles_blob)
@@ -409,24 +472,52 @@ def ingest_entity_rows(entities: dict, rows: list[dict], mark_india: bool, check
             "is_india": effective_india,
             "domain": classify_domain(role_best, desc_raw),
             "img": img_file,
+            "wiki_title": wiki_title,
+            "birth_year": by,
+            "death_year": dy,
             "curated": 0,
             "daily_tier": "",
             "fame": 0,
         }
 
 
-def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict]:
-    print(f"1/7 Fetching All-India entities (core >= {india_sl}, pop/politics/business/sports >= {pop_sl}) + Global (>= {global_sl})...")
-    entities = {}
+ENTITY_OPTIONAL_CLAUSES = """
+      OPTIONAL { ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }
+      OPTIONAL { ?item wdt:P27 ?c . ?c rdfs:label ?cLabel . FILTER(LANG(?cLabel) = "en") }
+      OPTIONAL { ?item wdt:P106 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "en") }
+      OPTIONAL { ?item wdt:P18 ?img . }
+      OPTIONAL { ?item wdt:P569 ?dob . BIND(YEAR(?dob) AS ?by) }
+      OPTIONAL { ?item wdt:P570 ?dod . BIND(YEAR(?dod) AS ?dy) }
+      OPTIONAL {
+        ?art schema:about ?item .
+        ?art schema:isPartOf <https://en.wikipedia.org/> .
+        ?art schema:name ?enwiki .
+      }
+"""
 
-    q_india_core = f"""
+ENTITY_SELECT_HEADER = """
     PREFIX wd: <http://www.wikidata.org/entity/>
     PREFIX wdt: <http://www.wikidata.org/prop/direct/>
     PREFIX wikibase: <http://wikiba.se/ontology#>
     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
     PREFIX schema: <http://schema.org/>
 
-    SELECT ?item ?label ?sitelinks (GROUP_CONCAT(DISTINCT ?cLabel; SEPARATOR="|") AS ?countries) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    SELECT ?item ?label ?sitelinks
+      (GROUP_CONCAT(DISTINCT ?cLabel; SEPARATOR="|") AS ?countries)
+      (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles)
+      (SAMPLE(?desc) AS ?description)
+      (SAMPLE(?img) AS ?image)
+      (SAMPLE(?by) AS ?birthYear)
+      (SAMPLE(?dy) AS ?deathYear)
+      (SAMPLE(?enwiki) AS ?wikiTitle)
+"""
+
+
+def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict]:
+    print(f"1/7 Fetching All-India entities + lifespans + exact Wikipedia titles...")
+    entities = {}
+
+    q_india_core = f"""{ENTITY_SELECT_HEADER}
     WHERE {{
       {{
         ?item wdt:P31 wd:Q5 .
@@ -442,24 +533,14 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
       FILTER(?sitelinks >= {india_sl})
       ?item rdfs:label ?label .
       FILTER(LANG(?label) = "en")
-      OPTIONAL {{ ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }}
-      OPTIONAL {{ ?item wdt:P27 ?c . ?c rdfs:label ?cLabel . FILTER(LANG(?cLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P106 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P18 ?img . }}
+      {ENTITY_OPTIONAL_CLAUSES}
     }}
     GROUP BY ?item ?label ?sitelinks
     """
     ingest_entity_rows(entities, run_sparql(q_india_core), mark_india=True, check_colonial=True)
     print(f"    -> India core citizens & bands: {len(entities):,}")
 
-    q_india_pop = f"""
-    PREFIX wd: <http://www.wikidata.org/entity/>
-    PREFIX wdt: <http://www.wikidata.org/prop/direct/>
-    PREFIX wikibase: <http://wikiba.se/ontology#>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX schema: <http://schema.org/>
-
-    SELECT ?item ?label ?sitelinks (GROUP_CONCAT(DISTINCT ?cLabel; SEPARATOR="|") AS ?countries) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    q_india_pop = f"""{ENTITY_SELECT_HEADER}
     WHERE {{
       ?item wdt:P31 wd:Q5 .
       ?item wdt:P27 wd:Q668 .
@@ -474,24 +555,14 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
       FILTER(?sitelinks >= {pop_sl})
       ?item rdfs:label ?label .
       FILTER(LANG(?label) = "en")
-      OPTIONAL {{ ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }}
-      OPTIONAL {{ ?item wdt:P27 ?c . ?c rdfs:label ?cLabel . FILTER(LANG(?cLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P106 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P18 ?img . }}
+      {ENTITY_OPTIONAL_CLAUSES}
     }}
     GROUP BY ?item ?label ?sitelinks
     """
     ingest_entity_rows(entities, run_sparql(q_india_pop), mark_india=True, check_colonial=False)
     print(f"    -> After deep India pop/music/DHH/sports/business/politics: {len(entities):,}")
 
-    q_india_born = f"""
-    PREFIX wd: <http://www.wikidata.org/entity/>
-    PREFIX wdt: <http://www.wikidata.org/prop/direct/>
-    PREFIX wikibase: <http://wikiba.se/ontology#>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX schema: <http://schema.org/>
-
-    SELECT ?item ?label ?sitelinks (GROUP_CONCAT(DISTINCT ?cLabel; SEPARATOR="|") AS ?countries) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    q_india_born = f"""{ENTITY_SELECT_HEADER}
     WHERE {{
       ?item wdt:P31 wd:Q5 .
       ?item wdt:P19 ?pob .
@@ -500,39 +571,28 @@ def fetch_entities(india_sl: int, pop_sl: int, global_sl: int) -> dict[str, dict
       FILTER(?sitelinks >= {max(india_sl, 4)})
       ?item rdfs:label ?label .
       FILTER(LANG(?label) = "en")
-      OPTIONAL {{ ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }}
-      OPTIONAL {{ ?item wdt:P27 ?c . ?c rdfs:label ?cLabel . FILTER(LANG(?cLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P106 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P18 ?img . }}
+      {ENTITY_OPTIONAL_CLAUSES}
     }}
     GROUP BY ?item ?label ?sitelinks
     """
     ingest_entity_rows(entities, run_sparql(q_india_born), mark_india=True, check_colonial=True)
-    print(f"    -> Total India-connected pool (anti-vandalism + colonial filter applied): {len(entities):,}")
+    print(f"    -> Total India-connected pool: {len(entities):,}")
 
-    q_global = f"""
-    PREFIX wd: <http://www.wikidata.org/entity/>
-    PREFIX wdt: <http://www.wikidata.org/prop/direct/>
-    PREFIX wikibase: <http://wikiba.se/ontology#>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX schema: <http://schema.org/>
-
-    SELECT ?item ?label ?sitelinks (GROUP_CONCAT(DISTINCT ?cLabel; SEPARATOR="|") AS ?countries) (GROUP_CONCAT(DISTINCT ?oLabel; SEPARATOR="|") AS ?roles) (SAMPLE(?desc) AS ?description) (SAMPLE(?img) AS ?image)
+    q_global = f"""{ENTITY_SELECT_HEADER}
     WHERE {{
       {{ ?item wdt:P31 wd:Q5 . }} UNION {{ ?item wdt:P31 wd:Q215380 . }}
       ?item wikibase:sitelinks ?sitelinks .
       FILTER(?sitelinks >= {global_sl})
       ?item rdfs:label ?label .
       FILTER(LANG(?label) = "en")
-      OPTIONAL {{ ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }}
-      OPTIONAL {{ ?item wdt:P27 ?c . ?c rdfs:label ?cLabel . FILTER(LANG(?cLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P106 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "en") }}
-      OPTIONAL {{ ?item wdt:P18 ?img . }}
+      {ENTITY_OPTIONAL_CLAUSES}
     }}
     GROUP BY ?item ?label ?sitelinks
     """
     ingest_entity_rows(entities, run_sparql(q_global), mark_india=False, check_colonial=False)
-    print(f"    -> Total combined entities before resolver: {len(entities):,}")
+    with_wiki = sum(1 for e in entities.values() if e["wiki_title"])
+    with_years = sum(1 for e in entities.values() if e["birth_year"] is not None or e["death_year"] is not None)
+    print(f"    -> Total entities: {len(entities):,} ({with_wiki:,} exact enwiki titles | {with_years:,} lifespans)")
     return entities
 
 
@@ -557,9 +617,14 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
 
     all_required = daily_india_names | daily_global_names | encounter_names
 
+    # Index by exact enwiki title first (so "Divine (rapper)" matches Q30668325 cleanly!), then name
+    wiki_idx = {}
     exact_idx = {}
     norm_idx = {}
     for q, e in sorted(entities.items(), key=lambda kv: kv[1]["sitelinks"], reverse=True):
+        wt = (e.get("wiki_title") or "").lower().strip()
+        if wt and wt not in wiki_idx:
+            wiki_idx[wt] = q
         ex = e["name"].lower().strip()
         if ex not in exact_idx:
             exact_idx[ex] = q
@@ -568,11 +633,13 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
             norm_idx[nk] = q
 
     def find_existing(raw_name: str):
+        low = raw_name.lower().strip()
+        if low in wiki_idx:
+            return wiki_idx[low]
         if "(" in raw_name:
-            return exact_idx.get(raw_name.lower().strip())
-        ex = raw_name.lower().strip()
-        if ex in exact_idx:
-            return exact_idx[ex]
+            return exact_idx.get(low)
+        if low in exact_idx:
+            return exact_idx[low]
         return norm_idx.get(norm_key(raw_name))
 
     missing_names = []
@@ -584,8 +651,6 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
             if name in daily_india_names:
                 entities[q]["daily_tier"] = "india"
                 entities[q]["is_india"] = 1
-                # Guard: Pakistani singers loved in India (Atif Aslam, Rahat, Nusrat) keep Pakistan,
-                # while Indian icons with vandalized P27 (like Dulquer Salmaan) are guaranteed India!
                 if not re.search(r"\bpakistani\b", entities[q]["desc"].lower()):
                     entities[q]["country"] = "India"
             elif name in daily_global_names and entities[q]["daily_tier"] != "india":
@@ -649,12 +714,16 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
                     ent_obj = data[found_q]
                     label = clean_dashes(ent_obj.get("labels", {}).get("en", {}).get("value", raw_name))
                     desc = clean_dashes(ent_obj.get("descriptions", {}).get("en", {}).get("value", ""))[:78]
-                    sl = max(len(ent_obj.get("sitelinks", {})), 8)
+                    sitelinks_obj = ent_obj.get("sitelinks", {})
+                    sl = max(len(sitelinks_obj), 8)
+                    enwiki_title = sitelinks_obj.get("enwiki", {}).get("title", raw_name)
                     claims = ent_obj.get("claims", {})
                     img_file = ""
                     if "P18" in claims and claims["P18"]:
                         val = claims["P18"][0].get("mainsnak", {}).get("datavalue", {}).get("value", "")
                         img_file = extract_image_filename(val)
+                    by = extract_claim_year(claims, "P569")
+                    dy = extract_claim_year(claims, "P570")
 
                     role = derive_best_role(desc)
                     country = derive_best_country(desc, "", mark_india=(raw_name in daily_india_names))
@@ -672,6 +741,9 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
                             "is_india": is_in,
                             "domain": classify_domain(role, desc),
                             "img": img_file,
+                            "wiki_title": enwiki_title,
+                            "birth_year": by,
+                            "death_year": dy,
                             "curated": 1,
                             "daily_tier": tier,
                             "fame": 0,
@@ -680,6 +752,12 @@ def ensure_curated_and_daily_entities(entities: dict) -> set[str]:
                         entities[found_q]["curated"] = 1
                         if tier:
                             entities[found_q]["daily_tier"] = tier
+                        if enwiki_title:
+                            entities[found_q]["wiki_title"] = enwiki_title
+                        if entities[found_q]["birth_year"] is None and by is not None:
+                            entities[found_q]["birth_year"] = by
+                        if entities[found_q]["death_year"] is None and dy is not None:
+                            entities[found_q]["death_year"] = dy
                         if raw_name in daily_india_names:
                             entities[found_q]["is_india"] = 1
                             if not re.search(r"\bpakistani\b", entities[found_q]["desc"].lower()):
@@ -924,7 +1002,7 @@ def fetch_direct_personal_links(valid_qids: set[str], pop_sl: int) -> list[tuple
 
 
 def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: set[str], fame_map: dict[str, int]):
-    print("5/7 Assembling All-India + Global knowledge graph...")
+    print("5/7 Assembling chronologically verified All-India + Global knowledge graph...")
 
     fame_hits = 0
     for q, e in entities.items():
@@ -937,45 +1015,68 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
 
     raw_edges = defaultdict(lambda: defaultdict(list))
     kept_works = 0
+    blocked_anachronisms = 0
 
     for w in works.values():
-        members = list(w["members"])
-        cap = MAX_EVENT_DEGREE if w["is_event"] else MAX_WORK_DEGREE
-        if len(members) < 2 or len(members) > cap:
-            continue
-        kept_works += 1
-        yr = str(w["year"])[:4] if w["year"] else ""
-        title = f"{w['title']} ({yr})" if yr.isdigit() else w["title"]
         subjects = w["subjects"]
         base_type = w["type"]
+        yr = safe_year(w["year"])
+        title = f"{w['title']} ({yr})" if yr is not None else w["title"]
 
         if w["is_event"] and any(k in title.lower() for k in ["world cup", "olympics", "ipl", "cricket", "championship", "games", "open"]):
             base_type = "sports"
 
-        for i in range(len(members)):
-            u = members[i]
-            for j in range(i + 1, len(members)):
-                v = members[j]
+        # Step A: Filter out anachronistic Wikidata homonym errors (e.g. Emperor Akbar in 1989 movie!)
+        valid_members = []
+        for m in w["members"]:
+            if is_chronologically_valid_member(entities[m], yr, base_type, is_subject=(m in subjects)):
+                valid_members.append(m)
+            else:
+                blocked_anachronisms += 1
+
+        cap = MAX_EVENT_DEGREE if w["is_event"] else MAX_WORK_DEGREE
+        if len(valid_members) < 2 or len(valid_members) > cap:
+            continue
+        kept_works += 1
+
+        for i in range(len(valid_members)):
+            u = valid_members[i]
+            for j in range(i + 1, len(valid_members)):
+                v = valid_members[j]
                 if u in subjects or v in subjects:
                     etype = "biopic"
                     display_title = f"Portrayed / Subject in {title}"
                 else:
                     etype = base_type
                     display_title = title
+                    # Step B: Co-participant lifespan compatibility guard (even if work year was missing!)
+                    if not lifespans_compatible(entities[u], entities[v], etype):
+                        blocked_anachronisms += 1
+                        continue
                 score = TYPE_PRIORITY.get(etype, 50) * 1000 + w["sitelinks"]
                 meta = (score, clean_dashes(display_title), etype)
                 raw_edges[u][v].append(meta)
                 raw_edges[v][u].append(meta)
 
     for u, v, label, etype in direct_links:
+        if not lifespans_compatible(entities[u], entities[v], etype):
+            blocked_anachronisms += 1
+            continue
         score = TYPE_PRIORITY.get(etype, 80) * 1000 + 500
         meta = (score, clean_dashes(label), etype)
         raw_edges[u][v].append(meta)
         raw_edges[v][u].append(meta)
 
+    print(f"    -> Chronology Guard blocked {blocked_anachronisms:,} impossible anachronism / wrong-person Wikidata errors!")
+
+    # Resolve encounters by exact enwiki title first, then exact label, then normalized name
+    wiki_index = {}
     exact_index = {}
     name_index = {}
     for q, e in sorted(entities.items(), key=lambda kv: (kv[1]["curated"] * 200 + kv[1]["sitelinks"]), reverse=True):
+        wt = (e.get("wiki_title") or "").lower().strip()
+        if wt and wt not in wiki_index:
+            wiki_index[wt] = q
         ex = e["name"].lower().strip()
         if ex not in exact_index:
             exact_index[ex] = q
@@ -984,9 +1085,11 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
             name_index[nk] = q
 
     def resolve_name(name: str):
-        ex = name.lower().strip()
-        if ex in exact_index:
-            return exact_index[ex]
+        low = name.lower().strip()
+        if low in wiki_index:
+            return wiki_index[low]
+        if low in exact_index:
+            return exact_index[low]
         nk = norm_key(name)
         if nk in name_index:
             return name_index[nk]
@@ -1049,14 +1152,20 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
 
     for idx, q in enumerate(active_qids):
         e = entities[q]
+        # Store exact wiki_title ONLY when it differs from display name (saves ~400 KB!)
+        wt = e.get("wiki_title") or ""
+        wt_compact = wt if (wt and wt != e["name"]) else ""
+        # Format: [0:id, 1:name, 2:role, 3:country, 4:notability, 5:desc, 6:isIndia, 7:domain, 8:img, 9:isCurated, 10:wikiTitle]
         compact_entities.append([
             idx, e["name"], e["role"], e["country"], e["notability"],
-            e["desc"], e["is_india"], e["domain"], e["img"], e["curated"]
+            e["desc"], e["is_india"], e["domain"], e["img"], e["curated"], wt_compact
         ])
         entity_meta_extra[idx] = {
             "sitelinks": e["sitelinks"],
             "fame": e["fame"],
             "daily_tier": e["daily_tier"],
+            "birth_year": e["birth_year"],
+            "death_year": e["death_year"],
         }
         nbr_map = {}
         for v_q, elist in raw_edges[q].items():
@@ -1076,8 +1185,9 @@ def build_graph(entities: dict, works: dict, direct_links: list, curated_qids: s
 
     india_total = sum(1 for e in compact_entities if e[6] == 1)
     portrait_total = sum(1 for e in compact_entities if e[8])
+    disambig_wiki_total = sum(1 for e in compact_entities if e[10])
     print(
-        f"    Final Graph: {len(compact_entities):,} connected icons ({india_total:,} India | {portrait_total:,} portraits) | "
+        f"    Final Graph: {len(compact_entities):,} connected icons ({india_total:,} India | {portrait_total:,} portraits | {disambig_wiki_total:,} disambiguated wikis) | "
         f"{edge_count // 2:,} unique edges."
     )
     return compact_entities, entity_meta_extra, adjacency, edge_count // 2, kept_works
@@ -1107,12 +1217,22 @@ def bfs_shortest(adj: dict, start: int, target: int, banned_nodes=None, banned_t
     return None
 
 
+def is_obscure_ancient(meta_row: dict, min_ancient_sitelinks: int) -> bool:
+    """Prevents obscure medieval royalty (like minor 16th-century princes) from becoming puzzle endpoints."""
+    by = meta_row.get("birth_year")
+    dy = meta_row.get("death_year")
+    if (by is not None and by < 1850) or (dy is not None and dy < 1880):
+        return meta_row.get("sitelinks", 0) < min_ancient_sitelinks
+    return False
+
+
 def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: str, used_pairs: set, daily_ids: set):
     if tier == "daily":
         india_pool = [
             e[0] for e in entities
             if e[6] == 1
             and len(adj[e[0]]) >= 3
+            and not is_obscure_ancient(extra[e[0]], 65)
             and (
                 extra[e[0]]["daily_tier"] == "india"
                 or (e[8] and extra[e[0]]["fame"] >= 45 and len(adj[e[0]]) >= 6)
@@ -1124,13 +1244,14 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
             and len(adj[e[0]]) >= 3
         ]
         max_par = 4
-        seed = 202671
+        seed = 202681
     elif tier == "grandmaster":
         india_pool = [
             e[0] for e in entities
             if e[6] == 1
             and e[8]
             and e[0] not in daily_ids
+            and not is_obscure_ancient(extra[e[0]], 45)
             and 4 <= extra[e[0]]["sitelinks"] <= 55
             and len(adj[e[0]]) >= 4
         ]
@@ -1139,22 +1260,29 @@ def generate_puzzles(entities: list, extra: dict, adj: dict, count: int, tier: s
             if e[6] == 0
             and e[8]
             and e[0] not in daily_ids
+            and not is_obscure_ancient(extra[e[0]], 65)
             and 46 <= extra[e[0]]["sitelinks"] <= 115
             and len(adj[e[0]]) >= 6
         ]
         max_par = 5
-        seed = 202672
+        seed = 202682
     else:
         india_pool = [
             e[0] for e in entities
-            if e[6] == 1 and len(adj[e[0]]) >= 4 and (extra[e[0]]["daily_tier"] == "india" or extra[e[0]]["fame"] > 0 or e[4] >= 46)
+            if e[6] == 1
+            and len(adj[e[0]]) >= 4
+            and not is_obscure_ancient(extra[e[0]], 60)
+            and (extra[e[0]]["daily_tier"] == "india" or extra[e[0]]["fame"] > 0 or e[4] >= 46)
         ]
         global_pool = [
             e[0] for e in entities
-            if e[6] == 0 and len(adj[e[0]]) >= 6 and (extra[e[0]]["daily_tier"] == "global" or extra[e[0]]["fame"] >= 20)
+            if e[6] == 0
+            and len(adj[e[0]]) >= 6
+            and not is_obscure_ancient(extra[e[0]], 75)
+            and (extra[e[0]]["daily_tier"] == "global" or extra[e[0]]["fame"] >= 20)
         ]
         max_par = 5
-        seed = 202673
+        seed = 202683
 
     print(f"    [{tier}] Candidate pools: {len(india_pool):,} India | {len(global_pool):,} Global")
 
@@ -1281,7 +1409,7 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
 
     meta = {
         "buildId": build_id,
-        "edition": "All-India Verified Accuracy & Full Explanations",
+        "edition": "All-India Verified Chronology & Exact Wiki",
         "builtAt": now_utc.isoformat(),
         "entityCount": len(entities),
         "indiaEntityCount": india_count,
@@ -1305,7 +1433,7 @@ def write_outputs(entities, adj, daily, grandmaster, endless, edge_count, kept_w
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build Linkle v7 verified shards.")
+    parser = argparse.ArgumentParser(description="Build Linkle v8 chronology-verified shards.")
     parser.add_argument("--lite", action="store_true", help="Fast smaller build for quick testing")
     args = parser.parse_args()
 
