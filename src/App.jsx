@@ -116,6 +116,34 @@ const EDGE_META = {
   },
 };
 
+function EdgeConnectionBadge({ edge, isClosing = false }) {
+  if (!edge) return null;
+  const edgeMeta = EDGE_META[edge.type] || EDGE_META.screen;
+  const isLong = (edge.title || "").length > 52;
+  const Icon = isClosing ? Check : edgeMeta.Icon;
+
+  return (
+    <div className="flex flex-col items-center my-1 w-full max-w-md px-2">
+      <div className={`w-px ${isClosing ? "h-4 bg-[#3B6B58]" : "h-3.5 bg-[#CFC7B8]"}`} />
+      <div
+        className={`${
+          isClosing
+            ? "bg-[#3B6B58] text-[#FFFDF9] border-[#3B6B58] font-semibold shadow-xs"
+            : `border font-medium ${edgeMeta.badge}`
+        } ${
+          isLong
+            ? "rounded-2xl px-3.5 py-2 text-xs leading-relaxed text-left w-full"
+            : "rounded-full px-3 py-1 text-xs text-center"
+        } flex items-start gap-2`}
+      >
+        <Icon className={`w-3.5 h-3.5 shrink-0 ${isLong ? "mt-0.5" : "my-auto"}`} />
+        <span className="break-words">{edge.title}</span>
+      </div>
+      <div className={`w-px ${isClosing ? "h-4 bg-[#3B6B58]" : "h-3.5 bg-[#CFC7B8]"}`} />
+    </div>
+  );
+}
+
 function formatTime(ms) {
   const safe = Math.max(0, Math.floor(ms || 0));
   const totalSec = Math.floor(safe / 1000);
@@ -1241,24 +1269,10 @@ export default function App() {
                   {leftChain.map((item, i) => {
                     const ent = graphClient.getEntity(item.id);
                     const isFrontier = i === leftChain.length - 1 && !isFinished;
-                    const edgeMeta = item.edgeFromPrev
-                      ? EDGE_META[item.edgeFromPrev.type] || EDGE_META.screen
-                      : null;
 
                     return (
                       <React.Fragment key={`L-${item.id}-${i}`}>
-                        {item.edgeFromPrev && (
-                          <div className="flex flex-col items-center my-1">
-                            <div className="w-px h-3.5 bg-[#CFC7B8]" />
-                            <div
-                              className={`px-3 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 text-center max-w-md ${edgeMeta.badge}`}
-                            >
-                              <edgeMeta.Icon className="w-3.5 h-3.5 shrink-0" />
-                              <span>{item.edgeFromPrev.title}</span>
-                            </div>
-                            <div className="w-px h-3.5 bg-[#CFC7B8]" />
-                          </div>
-                        )}
+                        {item.edgeFromPrev && <EdgeConnectionBadge edge={item.edgeFromPrev} />}
                         <div
                           role="button"
                           tabIndex={0}
@@ -1327,13 +1341,8 @@ export default function App() {
 
                   {/* CENTER GAP OR CLOSING BRIDGE */}
                   {closingEdge ? (
-                    <div className="flex flex-col items-center my-1 animate-pop">
-                      <div className="w-px h-4 bg-[#3B6B58]" />
-                      <div className="px-3.5 py-1.5 rounded-full bg-[#3B6B58] text-[#FFFDF9] text-xs font-semibold flex items-center gap-1.5 shadow-xs text-center max-w-md">
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                        <span>{closingEdge.title}</span>
-                      </div>
-                      <div className="w-px h-4 bg-[#3B6B58]" />
+                    <div className="w-full flex justify-center animate-pop">
+                      <EdgeConnectionBadge edge={closingEdge} isClosing />
                     </div>
                   ) : (
                     <div className="my-3 flex flex-col items-center gap-1">
@@ -1359,9 +1368,6 @@ export default function App() {
                     const ent = graphClient.getEntity(item.id);
                     const isFrontier = i === 0 && !isFinished;
                     const isTarget = i === reversedRight.length - 1;
-                    const edgeMeta = item.edgeToNext
-                      ? EDGE_META[item.edgeToNext.type] || EDGE_META.screen
-                      : null;
 
                     return (
                       <React.Fragment key={`R-${item.id}-${i}`}>
@@ -1427,18 +1433,7 @@ export default function App() {
                             )}
                           </div>
                         </div>
-                        {item.edgeToNext && (
-                          <div className="flex flex-col items-center my-1">
-                            <div className="w-px h-3.5 bg-[#CFC7B8]" />
-                            <div
-                              className={`px-3 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 text-center max-w-md ${edgeMeta.badge}`}
-                            >
-                              <edgeMeta.Icon className="w-3.5 h-3.5 shrink-0" />
-                              <span>{item.edgeToNext.title}</span>
-                            </div>
-                            <div className="w-px h-3.5 bg-[#CFC7B8]" />
-                          </div>
-                        )}
+                        {item.edgeToNext && <EdgeConnectionBadge edge={item.edgeToNext} />}
                       </React.Fragment>
                     );
                   })}

@@ -7,7 +7,7 @@ const redis = hasRedis ? Redis.fromEnv() : null;
 
 const WIKI_API = "https://en.wikipedia.org/w/api.php";
 const WD_API = "https://www.wikidata.org/w/api.php";
-const UA = "LinkleRealtimeEngine/6.0 (https://linkle-pi.vercel.app)";
+const UA = "LinkleRealtimeEngine/7.0 (https://linkle-pi.vercel.app)";
 
 function stripDashes(str = "") {
   return String(str)
@@ -23,9 +23,8 @@ function normKey(str = "") {
     .replace(/[^a-z0-9]/g, "");
 }
 
-// Strong real-world relationship evidence patterns for one-way Wikipedia cross-links
 const RELATION_REGEX =
-  /\b(met|meeting|interview|podcast|collaborat|co-star|starred|stars|direct|produc|film|movie|song|album|sing|sang|compos|music|concert|tour|duet|cabinet|minister|prime minister|chief minister|home minister|secretary|president|chairman|bcci|icc|ipl|captain|teammate|coach|cricket|founder|co-found|partner|business|company|mentor|student|son|daughter|father|mother|brother|sister|sibling|married|wife|husband|spouse|friend|confidant|ally|allies|associate|rival|worked with|appointed|hosted|guest|award|biopic|portrayed|played|succeeded|predecessor|campaign|political|party|deputy|governor|envoy|summit|treaty|movement)\b/i;
+  /\b(met|meeting|interview|podcast|collaborat|co-star|starred|stars|starring|direct|produc|film|movie|song|album|sing|sang|compos|music|concert|tour|duet|cabinet|minister|prime minister|chief minister|home minister|secretary|president|chairman|bcci|icc|ipl|captain|teammate|coach|cricket|founder|co-found|partner|business|company|mentor|student|son|daughter|father|mother|brother|sister|sibling|married|wife|husband|spouse|friend|confidant|ally|allies|associate|rival|worked with|working with|appointed|hosted|guest|award|biopic|portrayed|played|succeeded|predecessor|campaign|political|party|deputy|governor|envoy|summit|treaty|movement|challenged|praised|inspired|tribute|debut|appeared|cameo|voice|narrated|performed|shared|acted|opposite|alongside|together)\b/i;
 
 function classifyEdgeType(text = "") {
   const t = text.toLowerCase();
@@ -35,25 +34,33 @@ function classifyEdgeType(text = "") {
   if (/\b(bcci|icc|ipl|cricket|world cup|olympic|football|chess|tennis|badminton|captain|teammate|match|tournament)\b/.test(t)) return "sports";
   if (/\b(cabinet|minister|prime minister|president|parliament|election|political|freedom|independence|satyagraha|congress|bjp|party|government|chief minister)\b/.test(t)) return "history";
   if (/\b(song|album|sing|sang|rapper|music|concert|duet|track|soundtrack|composer|band)\b/.test(t)) return "music";
-  if (/\b(film|movie|cinema|directed|starred|co-star|actor|actress|series|show|bollywood|hollywood)\b/.test(t)) return "screen";
+  if (/\b(film|movie|cinema|directed|starred|co-star|actor|actress|series|show|bollywood|hollywood|cameo|acted|voice|narrated)\b/.test(t)) return "screen";
   return "meeting";
 }
 
-function shortenEvidence(sentence = "", maxLen = 88) {
-  let s = stripDashes(sentence)
-    .replace(/\[[^\]]*\]/g, "")
-    .replace(/\([^)]{30,}\)/g, "")
+function cleanSentenceText(sentence = "") {
+  return stripDashes(sentence)
+    .replace(/\[[^\]]*\]/g, "")                 // remove [1], [citation needed]
+    .replace(/\([^)]*IPA[^)]*\)/gi, "")         // remove (IPA: ...)
+    .replace(/\(\s*[;,:\s]*\)/g, "")            // remove empty () or ( ; )
+    .replace(/\s+([.,;:!?])/g, "$1")            // fix spaces before punctuation
     .replace(/\s+/g, " ")
     .trim();
-  if (s.length <= maxLen) return s;
-  const cut = s.slice(0, maxLen - 3);
-  const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > 45 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s]+$/, "") + "...";
+}
+
+function isBioIntroSentence(sentence = "") {
+  const low = sentence.toLowerCase();
+  return (
+    /\bipa\s*:/i.test(sentence) ||
+    /\(\s*born\s+\d{1,2}\s+[a-z]+\s+\d{4}/i.test(sentence) ||
+    /\(\s*\d{1,2}\s+[a-z]+\s+\d{4}\s*-/i.test(sentence) ||
+    /^(see also|references|external links|further reading|notes|bibliography)\b/i.test(low)
+  );
 }
 
 async function fetchJson(url) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5500);
+  const timer = setTimeout(() => controller.abort(), 6500);
   try {
     const resp = await fetch(url, {
       headers: { "User-Agent": UA, Accept: "application/json" },
@@ -80,7 +87,6 @@ async function resolveWikiPage(name, roleHint = "") {
     };
   }
 
-  // Fallback search if display name differs slightly from Wikipedia title
   const q = `${name} ${roleHint}`.trim();
   const searchUrl = `${WIKI_API}?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=1&format=json`;
   const searchData = await fetchJson(searchUrl);
@@ -136,65 +142,100 @@ async function checkWikidataDirect(qidA, qidB) {
   return null;
 }
 
-function findBestSentence(extractText = "", targetName = "", targetTitle = "") {
-  if (!extractText) return null;
-  const cleanTitle = targetTitle.replace(/\s*\([^)]*\)/g, "").trim();
-  const candidates = [targetName, cleanTitle].filter((s) => s && s.length >= 3);
-  const lastWord = cleanTitle.split(/\s+/).pop();
+function escapeReg(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-  const sentences = extractText
-    .replace(/\n+/g, " ")
-    .split(/(?<=[.!?])\s+/)
-    .filter((s) => s.length >= 18 && s.length <= 420);
+function extractBestFullSentence(fullText = "", subjectName = "", targetName = "", targetTitle = "") {
+  if (!fullText) return null;
 
-  // First pass: exact full name match
-  for (const s of sentences) {
-    const low = s.toLowerCase();
-    if (candidates.some((c) => low.includes(c.toLowerCase()))) {
-      return s;
-    }
-  }
+  // Strip "See also", "References", "External links", "Filmography" list sections at the bottom
+  const cutIdx = fullText.search(/\n==\s*(See also|References|External links|Further reading|Notes|Bibliography)\s*==/i);
+  const body = cutIdx !== -1 ? fullText.slice(0, cutIdx) : fullText;
 
-  // Second pass: surname match if distinctive (>= 5 chars)
-  if (lastWord && lastWord.length >= 5) {
-    const re = new RegExp(`\\b${lastWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+  // Split by paragraphs first, drop section headers, then split into clean complete sentences
+  const paragraphs = body
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 25 && !p.startsWith("=="));
+
+  const cleanTarget = targetTitle.replace(/\s*\([^)]*\)/g, "").trim();
+  const fullTargetVariants = Array.from(
+    new Set([targetName.trim(), cleanTarget].filter((v) => v && v.length >= 3))
+  );
+  const fullSubject = subjectName.replace(/\s*\([^)]*\)/g, "").trim();
+  const subjectLast = fullSubject.split(/\s+/).pop() || "";
+  const targetParts = cleanTarget.split(/\s+/).filter(Boolean);
+  const targetLast = targetParts.length > 1 ? targetParts[targetParts.length - 1] : cleanTarget;
+
+  const fullTargetRegexes = fullTargetVariants.map(
+    (v) => new RegExp(`\\b${escapeReg(v)}\\b`, "i")
+  );
+  const targetLastRegex =
+    targetLast && targetLast.length >= 6
+      ? new RegExp(`\\b${escapeReg(targetLast)}\\b`, "i")
+      : null;
+
+  let best = null;
+  let bestScore = -1;
+
+  for (const para of paragraphs) {
+    // Split paragraph into complete sentences (avoid breaking on initials like "A. R." or "B. R.")
+    const sentences = para
+      .split(/(?<!\b[A-Z])(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bDr)(?<!\bSt)(?<!\bJr)(?<!\bSr)(?<=[.!?])\s+(?=[A-Z0-9"'])/)
+      .map(cleanSentenceText)
+      .filter((s) => s.length >= 25 && s.length <= 280);
+
     for (const s of sentences) {
-      if (re.test(s) && RELATION_REGEX.test(s)) {
-        return s;
+      if (isBioIntroSentence(s)) continue;
+      // Must end cleanly as a real sentence
+      if (!/[.!?]["']?$/.test(s)) continue;
+
+      const hasFullTarget = fullTargetRegexes.some((re) => re.test(s));
+      const hasLastOnly = !hasFullTarget && targetLastRegex && targetLastRegex.test(s);
+      if (!hasFullTarget && !hasLastOnly) continue;
+
+      const hasRelation = RELATION_REGEX.test(s);
+      if (hasLastOnly && !hasRelation) continue;
+
+      let score = 0;
+      if (hasFullTarget) score += 50;
+      if (hasRelation) score += 40;
+      if (subjectLast.length >= 4 && new RegExp(`\\b${escapeReg(subjectLast)}\\b`, "i").test(s)) {
+        score += 15;
+      }
+      // Prefer crisp, self-contained sentences (50 to 190 chars) over giant run-on sentences
+      if (s.length >= 45 && s.length <= 190) score += 20;
+      else if (s.length <= 240) score += 10;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = { sentence: s, hasRelation, hasFullTarget };
       }
     }
   }
-  return null;
+
+  return best;
 }
 
-async function inspectWikiLinkAndContext(fromTitle, toTitle, toName) {
-  // Check if `fromTitle` directly hyperlinks to `toTitle` AND fetch intro + search snippet mentioning `toName`
-  const linkUrl = `${WIKI_API}?action=query&titles=${encodeURIComponent(fromTitle)}&prop=links|extracts&pltitles=${encodeURIComponent(toTitle)}&pllimit=5&exintro=1&explaintext=1&format=json`;
-  const snippetQuery = `intitle:"${fromTitle}" "${toName.replace(/"/g, "")}"`;
-  const searchUrl = `${WIKI_API}?action=query&list=search&srsearch=${encodeURIComponent(snippetQuery)}&srlimit=1&srprop=snippet&format=json`;
+async function inspectFullArticle(fromTitle, fromName, toTitle, toName) {
+  // Fetch BOTH direct link check AND full plaintext extract (not just intro!) in one Wikipedia API call
+  const url =
+    `${WIKI_API}?action=query&titles=${encodeURIComponent(fromTitle)}` +
+    `&prop=links|extracts&pltitles=${encodeURIComponent(toTitle)}&pllimit=5` +
+    `&explaintext=1&exsectionformat=wiki&format=json`;
 
-  const [linkData, searchData] = await Promise.all([
-    fetchJson(linkUrl),
-    fetchJson(searchUrl),
-  ]);
-
-  const page = Object.values(linkData?.query?.pages || {})[0];
-  const hasDirectLink = Array.isArray(page?.links) && page.links.length > 0;
-  const introText = page?.extract || "";
-
-  let sentence = findBestSentence(introText, toName, toTitle);
-  if (!sentence) {
-    const rawSnippet = searchData?.query?.search?.[0]?.snippet || "";
-    if (rawSnippet) {
-      sentence = rawSnippet
-        .replace(/<[^>]+>/g, "")
-        .replace(/&quot;/g, '"')
-        .replace(/&#039;/g, "'")
-        .replace(/&amp;/g, "&");
-    }
+  const data = await fetchJson(url);
+  const page = Object.values(data?.query?.pages || {})[0];
+  if (!page || page.missing) {
+    return { hasDirectLink: false, match: null };
   }
 
-  return { hasDirectLink, sentence };
+  const hasDirectLink = Array.isArray(page.links) && page.links.length > 0;
+  const fullText = page.extract || "";
+  const match = extractBestFullSentence(fullText, fromName, toName, toTitle);
+
+  return { hasDirectLink, match };
 }
 
 export default async function handler(req, res) {
@@ -216,9 +257,9 @@ export default async function handler(req, res) {
     }
 
     const pairKey = [normKey(nameA), normKey(nameB)].sort().join("|");
-    const cacheKey = `vlink:v1:${pairKey}`;
+    // v2 cache namespace clears all older v1 truncated snippets automatically
+    const cacheKey = `vlink:v2:${pairKey}`;
 
-    // 1. Check Redis cache first (instant response if already verified before!)
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);
@@ -230,11 +271,10 @@ export default async function handler(req, res) {
           return res.status(200).json(cached);
         }
       } catch {
-        // Proceed without cache
+        // Continue without cache
       }
     }
 
-    // 2. Resolve both Wikipedia pages & Wikidata QIDs in parallel
     const [pageA, pageB] = await Promise.all([
       resolveWikiPage(nameA.trim(), roleA),
       resolveWikiPage(nameB.trim(), roleB),
@@ -244,46 +284,42 @@ export default async function handler(req, res) {
       return res.status(200).json({ connected: false });
     }
 
-    // 3. Check direct Wikidata claims + bidirectional Wikipedia links in parallel
     const [wdHit, aToB, bToA] = await Promise.all([
       checkWikidataDirect(pageA.qid, pageB.qid),
-      inspectWikiLinkAndContext(pageA.title, pageB.title, nameB.trim()),
-      inspectWikiLinkAndContext(pageB.title, pageA.title, nameA.trim()),
+      inspectFullArticle(pageA.title, nameA.trim(), pageB.title, nameB.trim()),
+      inspectFullArticle(pageB.title, nameB.trim(), pageA.title, nameA.trim()),
     ]);
 
     let result = { connected: false };
 
+    // Pick the strongest complete explanatory sentence across both articles
+    const bestMatch =
+      aToB.match && bToA.match
+        ? (aToB.match.hasRelation && !bToA.match.hasRelation ? aToB.match : bToA.match.hasRelation && !aToB.match.hasRelation ? bToA.match : aToB.match.sentence.length <= bToA.match.sentence.length ? aToB.match : bToA.match)
+        : aToB.match || bToA.match;
+
     if (wdHit) {
       result = wdHit;
     } else if (aToB.hasDirectLink && bToA.hasDirectLink) {
-      // Strongest signal: BOTH Wikipedia articles directly hyperlink to each other!
-      const rawSentence = aToB.sentence || bToA.sentence || "";
-      const evidenceTitle = rawSentence
-        ? shortenEvidence(rawSentence)
-        : `Verified mutual connection (${stripDashes(pageA.title)} & ${stripDashes(pageB.title)})`;
+      // Mutual Wikipedia links: only accept if we have a real complete explanatory sentence
+      // (or cleanly label as mutual link if the mention is inside an infobox/filmography table)
+      const fullSentence = bestMatch?.sentence || "";
       result = {
         connected: true,
-        title: evidenceTitle,
-        type: classifyEdgeType(`${rawSentence} ${roleA} ${roleB}`),
+        title: fullSentence || `Verified mutual Wikipedia connection (${stripDashes(pageA.title)} & ${stripDashes(pageB.title)})`,
+        type: classifyEdgeType(`${fullSentence} ${roleA} ${roleB}`),
         source: "wiki_mutual",
       };
-    } else if (aToB.hasDirectLink || bToA.hasDirectLink) {
-      // One-way direct Wikipedia hyperlink: require explicit relationship sentence evidence
-      const rawSentence = aToB.hasDirectLink
-        ? (aToB.sentence || bToA.sentence || "")
-        : (bToA.sentence || aToB.sentence || "");
-
-      if (rawSentence && RELATION_REGEX.test(rawSentence)) {
-        result = {
-          connected: true,
-          title: shortenEvidence(rawSentence),
-          type: classifyEdgeType(`${rawSentence} ${roleA} ${roleB}`),
-          source: "wiki_evidence",
-        };
-      }
+    } else if ((aToB.hasDirectLink || bToA.hasDirectLink) && bestMatch && bestMatch.hasRelation) {
+      // One-way direct Wikipedia link: require a complete sentence with explicit relationship evidence
+      result = {
+        connected: true,
+        title: bestMatch.sentence,
+        type: classifyEdgeType(`${bestMatch.sentence} ${roleA} ${roleB}`),
+        source: "wiki_evidence",
+      };
     }
 
-    // Cache result in Redis for 30 days (positive) or 3 days (negative) so future players get <50ms
     if (redis) {
       try {
         await redis.set(cacheKey, result, { ex: result.connected ? 30 * 86400 : 3 * 86400 });
