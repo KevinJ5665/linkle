@@ -291,6 +291,12 @@
     },
     {
       "p1": "Narendra Modi",
+      "p2": "Donald Trump",
+      "title": "2019 Howdy Modi and 2020 Namaste Trump summits",
+      "type": "meeting"
+    },
+    {
+      "p1": "Narendra Modi",
       "p2": "Elon Musk",
       "title": "2015 Tesla factory tour and 2023 New York meeting",
       "type": "meeting"
@@ -483,6 +489,12 @@
     },
     {
       "p1": "Mukesh Ambani",
+      "p2": "Beyonce",
+      "title": "2018 Udaipur Ambani sangeet concert",
+      "type": "meeting"
+    },
+    {
+      "p1": "Mukesh Ambani",
       "p2": "Shah Rukh Khan",
       "title": "IPL franchise owners and Mumbai celebrations",
       "type": "meeting"
@@ -516,6 +528,222 @@
       "p2": "Sachin Tendulkar",
       "title": "2019 Cricket World Cup and cricket conversations",
       "type": "meeting"
+    },
+    {
+      "p1": "Jeff Bezos",
+      "p2": "Shah Rukh Khan",
+      "title": "2020 Mumbai Amazon Prime Video fireside chat",
+      "type": "meeting"
+    },
+    {
+      "p1": "Jeff Bezos",
+      "p2": "Zoya Akhtar",
+      "title": "2020 Mumbai fireside chat with Shah Rukh Khan",
+      "type": "meeting"
+    },
+    {
+      "p1": "Cristiano Ronaldo",
+      "p2": "Lionel Messi",
+      "title": "El Clasico rivalry and 2022 Louis Vuitton chess campaign",
+      "type": "sports"
+    },
+    {
+      "p1": "Cristiano Ronaldo",
+      "p2": "Bipasha Basu",
+      "title": "2007 New Seven Wonders of the World ceremony in Lisbon",
+      "type": "meeting"
+    },
+    {
+      "p1": "Cristiano Ronaldo",
+      "p2": "David Beckham",
+      "title": "Iconic Manchester United and Real Madrid No. 7 legends",
+      "type": "sports"
+    },
+    {
+      "p1": "Lionel Messi",
+      "p2": "Neymar",
+      "title": "FC Barcelona and PSG teammates and close friends",
+      "type": "sports"
+    },
+    {
+      "p1": "Lionel Messi",
+      "p2": "Kylian Mbappe",
+      "title": "PSG teammates and 2022 FIFA World Cup Final duel",
+      "type": "sports"
+    },
+    {
+      "p1": "David Beckham",
+      "p2": "Virat Kohli",
+      "title": "2023 Cricket World Cup semifinal meeting at Wankhede",
+      "type": "meeting"
+    },
+    {
+      "p1": "David Beckham",
+      "p2": "Sachin Tendulkar",
+      "title": "2023 UNICEF India visit and Wankhede meeting",
+      "type": "meeting"
+    },
+    {
+      "p1": "David Beckham",
+      "p2": "Shah Rukh Khan",
+      "title": "2023 Mumbai Mannat dinner during India tour",
+      "type": "meeting"
+    },
+    {
+      "p1": "Usain Bolt",
+      "p2": "Yuvraj Singh",
+      "title": "2014 Bengaluru exhibition cricket match and sprint",
+      "type": "meeting"
+    },
+    {
+      "p1": "John Cena",
+      "p2": "Shah Rukh Khan",
+      "title": "2024 Mumbai Ambani wedding meeting and longtime fan",
+      "type": "meeting"
+    },
+    {
+      "p1": "Dwayne Johnson",
+      "p2": "Priyanka Chopra",
+      "title": "Baywatch (2017) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Michael Jackson",
+      "p2": "A. R. Rahman",
+      "title": "1999 MJ & Friends concert in Munich and studio talks",
+      "type": "meeting"
+    },
+    {
+      "p1": "Michael Jackson",
+      "p2": "Bal Thackeray",
+      "title": "1996 Mumbai Matoshree visit during HIStory Tour",
+      "type": "meeting"
+    },
+    {
+      "p1": "Taylor Swift",
+      "p2": "Ed Sheeran",
+      "title": "Close friends and hit duets ('Everything Has Changed', 'End Game')",
+      "type": "music"
+    },
+    {
+      "p1": "Eminem",
+      "p2": "Ed Sheeran",
+      "title": "Hit collaborations 'River' (2017) and 'Remember the Name'",
+      "type": "music"
+    },
+    {
+      "p1": "Beyonce",
+      "p2": "Chris Martin",
+      "title": "Coldplay 'Hymn for the Weekend' filmed in Mumbai (2016)",
+      "type": "music"
+    },
+    {
+      "p1": "Akon",
+      "p2": "Shah Rukh Khan",
+      "title": "Ra.One blockbuster track 'Chammak Challo' (2011)",
+      "type": "music"
+    },
+    {
+      "p1": "Snoop Dogg",
+      "p2": "Akshay Kumar",
+      "title": "Singh Is Kinng title track collaboration (2008)",
+      "type": "music"
+    },
+    {
+      "p1": "Dua Lipa",
+      "p2": "Shah Rukh Khan",
+      "title": "2019 Mumbai concert meeting and 2024 viral mashup",
+      "type": "meeting"
+    },
+    {
+      "p1": "Alan Walker",
+      "p2": "Pritam",
+      "title": "2024 India tour and 'Children of the Sun' collaboration",
+      "type": "music"
+    },
+    {
+      "p1": "Tom Cruise",
+      "p2": "Anil Kapoor",
+      "title": "Mission: Impossible - Ghost Protocol (2011) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Leonardo DiCaprio",
+      "p2": "Amitabh Bachchan",
+      "title": "The Great Gatsby (2013) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Jackie Chan",
+      "p2": "Sonu Sood",
+      "title": "Kung Fu Yoga (2017) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Jackie Chan",
+      "p2": "Disha Patani",
+      "title": "Kung Fu Yoga (2017) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Sylvester Stallone",
+      "p2": "Akshay Kumar",
+      "title": "Kambakkht Ishq (2009) cameo and promo",
+      "type": "screen"
+    },
+    {
+      "p1": "Will Smith",
+      "p2": "Karan Johar",
+      "title": "2018 Mumbai visit and Student of the Year 2 cameo",
+      "type": "screen"
+    },
+    {
+      "p1": "Will Smith",
+      "p2": "Tiger Shroff",
+      "title": "Student of the Year 2 (2019) dance cameo",
+      "type": "screen"
+    },
+    {
+      "p1": "Robert Downey Jr.",
+      "p2": "Christopher Nolan",
+      "title": "Oppenheimer (2023) Oscar-winning collaboration",
+      "type": "screen"
+    },
+    {
+      "p1": "Chris Hemsworth",
+      "p2": "Randeep Hooda",
+      "title": "Extraction (2020) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Chris Hemsworth",
+      "p2": "Pankaj Tripathi",
+      "title": "Extraction (2020) co-stars",
+      "type": "screen"
+    },
+    {
+      "p1": "Chris Gayle",
+      "p2": "Virat Kohli",
+      "title": "Iconic RCB IPL opening partners (2011-2017)",
+      "type": "sports"
+    },
+    {
+      "p1": "Stephen Hawking",
+      "p2": "A. P. J. Abdul Kalam",
+      "title": "2001 Rashtrapati Bhavan visit in New Delhi",
+      "type": "meeting"
+    },
+    {
+      "p1": "Shakira",
+      "p2": "Rihanna",
+      "title": "Can't Remember to Forget You duet (2014)",
+      "type": "music"
+    },
+    {
+      "p1": "BTS",
+      "p2": "Chris Martin",
+      "title": "Coldplay x BTS 'My Universe' (2021)",
+      "type": "music"
     },
     {
       "p1": "Sidhu Moose Wala",

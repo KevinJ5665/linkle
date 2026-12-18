@@ -55,7 +55,7 @@ git remote add origin "%REPO_URL%"
 echo.
 echo Saving your local changes...
 git add .
-git commit -m "Sync Global Daily worldwide + Popular Household Names Daily vs Niche Grandmaster"
+git commit -m "Indianise Daily puzzles with household names + fix colonial birthplace bug"
 
 echo.
 echo Syncing with latest cloud build before pushing...
